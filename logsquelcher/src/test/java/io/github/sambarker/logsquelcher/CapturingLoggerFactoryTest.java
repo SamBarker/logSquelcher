@@ -3,15 +3,19 @@ package io.github.sambarker.logsquelcher;
 import org.junit.jupiter.api.Test;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Marker;
+import org.slf4j.event.KeyValuePair;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
+import org.slf4j.spi.LoggingEventBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class CapturingLoggerFactoryTest {
 
@@ -28,8 +32,8 @@ class CapturingLoggerFactoryTest {
         factory.replay(event);
 
         // Then
-        assertEquals(1, received.size());
-        assertEquals("hello", received.get(0).getMessage());
+        assertThat(received).hasSize(1);
+        assertThat(received.get(0).getMessage()).isEqualTo("hello");
     }
 
     @Test
@@ -45,7 +49,9 @@ class CapturingLoggerFactoryTest {
         factory.replay(infoEvent);
 
         // Then
-        assertTrue(received.isEmpty(), "INFO event should not be forwarded to a WARN-only backend");
+        assertThat(received)
+                .as("INFO event should not be forwarded to a WARN-only backend")
+                .isEmpty();
     }
 
     @Test
@@ -56,7 +62,7 @@ class CapturingLoggerFactoryTest {
                 System.currentTimeMillis(), "main", null);
 
         // When / Then
-        assertDoesNotThrow(() -> factory.replay(event));
+        assertThatCode(() -> factory.replay(event)).doesNotThrowAnyException();
     }
 
     @Test
@@ -68,7 +74,7 @@ class CapturingLoggerFactoryTest {
                 System.currentTimeMillis(), "main", null);
 
         // When / Then
-        assertDoesNotThrow(() -> factory.replay(event));
+        assertThatCode(() -> factory.replay(event)).doesNotThrowAnyException();
     }
 
     @Test
@@ -78,11 +84,11 @@ class CapturingLoggerFactoryTest {
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         var logger = factory.getLogger("com.example.Foo");
 
-        assertFalse(logger.isTraceEnabled());
-        assertFalse(logger.isDebugEnabled());
-        assertFalse(logger.isInfoEnabled());
-        assertTrue(logger.isWarnEnabled());
-        assertTrue(logger.isErrorEnabled());
+        assertThat(logger.isTraceEnabled()).isFalse();
+        assertThat(logger.isDebugEnabled()).isFalse();
+        assertThat(logger.isInfoEnabled()).isFalse();
+        assertThat(logger.isWarnEnabled()).isTrue();
+        assertThat(logger.isErrorEnabled()).isTrue();
     }
 
     @Test
@@ -90,9 +96,9 @@ class CapturingLoggerFactoryTest {
         CapturingLoggerFactory factory = new CapturingLoggerFactory(null);
         var logger = factory.getLogger("com.example.Foo");
 
-        assertTrue(logger.isTraceEnabled());
-        assertTrue(logger.isDebugEnabled());
-        assertTrue(logger.isWarnEnabled());
+        assertThat(logger.isTraceEnabled()).isTrue();
+        assertThat(logger.isDebugEnabled()).isTrue();
+        assertThat(logger.isWarnEnabled()).isTrue();
     }
 
     @Test
@@ -106,8 +112,32 @@ class CapturingLoggerFactoryTest {
         var a2 = factory.getLogger("a");
 
         // Then
-        assertNotSame(a, b);
-        assertSame(a, a2);
+        assertThat(a).isNotSameAs(b);
+        assertThat(a2).isSameAs(a);
+    }
+
+    @Test
+    void replayReDrivesFluentApiWhenBackendIsNotLoggingEventAware() {
+        // Given — a backend shaped like log4j2's Log4jLogger: not LoggingEventAware,
+        // but supplying its own fluent event builder
+        RecordingEventBuilder builder = new RecordingEventBuilder();
+        ILoggerFactory delegate = name -> new FluentBackendLogger(name, builder);
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
+        RuntimeException boom = new RuntimeException("boom");
+        LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello {}",
+                new Object[]{"world"}, boom, System.currentTimeMillis(), "main",
+                List.of(new KeyValuePair("requestId", "abc-123")));
+
+        // When
+        factory.replay(event);
+
+        // Then
+        assertThat(builder.keyValuePairs).hasSize(1);
+        assertThat(builder.keyValuePairs.get(0).key).isEqualTo("requestId");
+        assertThat(builder.keyValuePairs.get(0).value).isEqualTo("abc-123");
+        assertThat(builder.message).isEqualTo("hello {}");
+        assertThat(builder.arguments).containsExactly("world");
+        assertThat(builder.cause).isSameAs(boom);
     }
 
     // --- test doubles ---
@@ -193,5 +223,65 @@ class CapturingLoggerFactoryTest {
         @Override public boolean isWarnEnabled(Marker m) { return true; }
         @Override public boolean isErrorEnabled() { return true; }
         @Override public boolean isErrorEnabled(Marker m) { return true; }
+    }
+
+    /** Mimics log4j2's Log4jLogger: not LoggingEventAware, fluent API via its own builder. */
+    private static class FluentBackendLogger extends AbstractLogger {
+        private final RecordingEventBuilder builder;
+
+        FluentBackendLogger(String name, RecordingEventBuilder builder) {
+            this.name = name;
+            this.builder = builder;
+        }
+
+        @Override
+        public LoggingEventBuilder makeLoggingEventBuilder(Level level) {
+            return builder;
+        }
+
+        @Override
+        protected void handleNormalizedLoggingCall(Level level, Marker marker,
+                String msg, Object[] args, Throwable t) {
+        }
+
+        @Override public String getFullyQualifiedCallerName() { return null; }
+        @Override public boolean isTraceEnabled() { return true; }
+        @Override public boolean isTraceEnabled(Marker m) { return true; }
+        @Override public boolean isDebugEnabled() { return true; }
+        @Override public boolean isDebugEnabled(Marker m) { return true; }
+        @Override public boolean isInfoEnabled() { return true; }
+        @Override public boolean isInfoEnabled(Marker m) { return true; }
+        @Override public boolean isWarnEnabled() { return true; }
+        @Override public boolean isWarnEnabled(Marker m) { return true; }
+        @Override public boolean isErrorEnabled() { return true; }
+        @Override public boolean isErrorEnabled(Marker m) { return true; }
+    }
+
+    private static class RecordingEventBuilder implements LoggingEventBuilder {
+        final List<KeyValuePair> keyValuePairs = new ArrayList<>();
+        String message;
+        Object[] arguments;
+        Throwable cause;
+
+        @Override public LoggingEventBuilder setCause(Throwable cause) { this.cause = cause; return this; }
+        @Override public LoggingEventBuilder addMarker(Marker marker) { return this; }
+        @Override public LoggingEventBuilder addArgument(Object p) { return this; }
+        @Override public LoggingEventBuilder addArgument(Supplier<?> objectSupplier) { return this; }
+        @Override public LoggingEventBuilder addKeyValue(String key, Object value) {
+            keyValuePairs.add(new KeyValuePair(key, value));
+            return this;
+        }
+        @Override public LoggingEventBuilder addKeyValue(String key, Supplier<Object> valueSupplier) { return this; }
+        @Override public LoggingEventBuilder setMessage(String message) { this.message = message; return this; }
+        @Override public LoggingEventBuilder setMessage(Supplier<String> messageSupplier) { return this; }
+        @Override public void log() { }
+        @Override public void log(String message) { this.message = message; }
+        @Override public void log(String message, Object arg) { this.message = message; }
+        @Override public void log(String message, Object arg0, Object arg1) { this.message = message; }
+        @Override public void log(String message, Object... args) {
+            this.message = message;
+            this.arguments = args;
+        }
+        @Override public void log(Supplier<String> messageSupplier) { }
     }
 }
