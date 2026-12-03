@@ -7,7 +7,7 @@ import org.slf4j.event.Level;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class CapturingLoggerTest {
 
@@ -26,9 +26,9 @@ class CapturingLoggerTest {
 
         // Then
         List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
-        assertEquals("hello {}", all.get(0).loggingEvent().getMessage());
-        assertArrayEquals(new Object[]{"world"}, all.get(0).loggingEvent().getArgumentArray());
+        assertThat(all).hasSize(1);
+        assertThat(all.get(0).loggingEvent().getMessage()).isEqualTo("hello {}");
+        assertThat(all.get(0).loggingEvent().getArgumentArray()).containsExactly("world");
     }
 
     @Test
@@ -40,7 +40,8 @@ class CapturingLoggerTest {
         logger.info("msg");
 
         // Then
-        assertEquals("com.example.Foo", EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLoggerName());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLoggerName())
+                .isEqualTo("com.example.Foo");
     }
 
     @Test
@@ -52,7 +53,8 @@ class CapturingLoggerTest {
         logger.error("boom");
 
         // Then
-        assertEquals(Level.ERROR, EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLevel());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLevel())
+                .isEqualTo(Level.ERROR);
     }
 
     @Test
@@ -65,12 +67,11 @@ class CapturingLoggerTest {
 
         // Then
         List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
+        assertThat(all).hasSize(1);
         List<KeyValuePair> kvps = all.get(0).loggingEvent().getKeyValuePairs();
-        assertNotNull(kvps);
-        assertEquals(1, kvps.size());
-        assertEquals("requestId", kvps.get(0).key);
-        assertEquals("abc123", kvps.get(0).value);
+        assertThat(kvps).isNotNull().hasSize(1);
+        assertThat(kvps.get(0).key).isEqualTo("requestId");
+        assertThat(kvps.get(0).value).isEqualTo("abc123");
     }
 
     @Test
@@ -83,6 +84,7 @@ class CapturingLoggerTest {
         logger.warn("oops", ex);
 
         // Then
-        assertSame(ex, EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getThrowable());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getThrowable())
+                .isSameAs(ex);
     }
 }

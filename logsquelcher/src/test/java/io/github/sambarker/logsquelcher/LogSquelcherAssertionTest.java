@@ -6,7 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class LogSquelcherAssertionTest {
 
@@ -14,7 +13,7 @@ class LogSquelcherAssertionTest {
 
     @Test
     void capturedLogsCanBeInjectedAsParameter(CapturedLogs logs) {
-        assertNotNull(logs);
+        assertThat(logs).isNotNull();
     }
 
     @Test

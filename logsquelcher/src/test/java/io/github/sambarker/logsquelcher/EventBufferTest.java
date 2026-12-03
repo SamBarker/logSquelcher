@@ -7,7 +7,7 @@ import org.slf4j.event.LoggingEvent;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class EventBufferTest {
 
@@ -31,8 +31,8 @@ class EventBufferTest {
 
         // Then
         List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
-        assertEquals(1_000L, all.get(0).nanoTime());
+        assertThat(all).hasSize(1);
+        assertThat(all.get(0).nanoTime()).isEqualTo(1_000L);
     }
 
     @Test
@@ -46,8 +46,8 @@ class EventBufferTest {
 
         // Then
         List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
-        assertEquals("new", all.get(0).loggingEvent().getMessage());
+        assertThat(all).hasSize(1);
+        assertThat(all.get(0).loggingEvent().getMessage()).isEqualTo("new");
     }
 
     @Test
@@ -61,8 +61,8 @@ class EventBufferTest {
         List<CapturedEvent> windowed = EventBuffer.extractWindow(150L, 250L);
 
         // Then
-        assertEquals(1, windowed.size());
-        assertEquals("inside", windowed.get(0).loggingEvent().getMessage());
+        assertThat(windowed).hasSize(1);
+        assertThat(windowed.get(0).loggingEvent().getMessage()).isEqualTo("inside");
     }
 
     @Test
@@ -75,7 +75,7 @@ class EventBufferTest {
         List<CapturedEvent> windowed = EventBuffer.extractWindow(100L, 200L);
 
         // Then
-        assertEquals(2, windowed.size());
+        assertThat(windowed).hasSize(2);
     }
 
     @Test
@@ -87,6 +87,6 @@ class EventBufferTest {
         EventBuffer.reset();
 
         // Then
-        assertEquals(0, EventBuffer.extractWindow(0, Long.MAX_VALUE).size());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();
     }
 }
