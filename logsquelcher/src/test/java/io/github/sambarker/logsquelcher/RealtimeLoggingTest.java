@@ -4,8 +4,7 @@ import io.github.sambarker.logsquelcher.fixture.SpyLogger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
+import org.slf4j.event.LoggingEvent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,8 +28,9 @@ class RealtimeLoggingTest {
 
         logger.warn("hello realtime");
 
-        assertThat(spy.received).hasSize(1);
-        assertThat(spy.received.get(0).getMessage()).isEqualTo("hello realtime");
+        assertThat(spy.received)
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("hello realtime");
     }
 
     @Test
@@ -40,8 +40,10 @@ class RealtimeLoggingTest {
 
         logger.warn("buffered too");
 
-        List<CapturedEvent> buffered = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertThat(buffered).hasSize(1);
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .extracting(e -> e.loggingEvent().getMessage())
+                .isEqualTo("buffered too");
     }
 
     @Test
@@ -62,7 +64,8 @@ class RealtimeLoggingTest {
 
         logger.atWarn().addKeyValue("requestId", "abc").log("fluent message");
 
-        assertThat(spy.received).hasSize(1);
-        assertThat(spy.received.get(0).getMessage()).isEqualTo("fluent message");
+        assertThat(spy.received)
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("fluent message");
     }
 }

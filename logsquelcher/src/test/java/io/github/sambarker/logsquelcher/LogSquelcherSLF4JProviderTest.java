@@ -32,7 +32,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider, simple));
 
-        assertThat(result).isNotNull().isSameAs(simple.getLoggerFactory());
+        assertThat(result).isSameAs(simple.getLoggerFactory());
     }
 
     @Test

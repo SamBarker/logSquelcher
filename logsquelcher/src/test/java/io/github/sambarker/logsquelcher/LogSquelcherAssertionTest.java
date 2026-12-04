@@ -20,7 +20,8 @@ class LogSquelcherAssertionTest {
     void loggedReturnsEventMatchingLoggerAndLevel(CapturedLogs logs) {
         LOG.warn("expected message");
 
-        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class, Level.WARN).get(0))
+        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class, Level.WARN))
+                .singleElement()
                 .formattedMessage()
                 .isEqualTo("expected message");
     }
@@ -29,7 +30,8 @@ class LogSquelcherAssertionTest {
     void loggedFormatsMessageArguments(CapturedLogs logs) {
         LOG.warn("hello {}", "world");
 
-        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class, Level.WARN).get(0))
+        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class, Level.WARN))
+                .singleElement()
                 .formattedMessage()
                 .isEqualTo("hello world");
     }
@@ -57,7 +59,8 @@ class LogSquelcherAssertionTest {
     void loggedWithoutLevelMatchesAnyLevel(CapturedLogs logs) {
         LOG.debug("debug message");
 
-        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class).get(0))
+        LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class))
+                .singleElement()
                 .formattedMessage()
                 .isEqualTo("debug message");
     }
@@ -66,8 +69,9 @@ class LogSquelcherAssertionTest {
     void loggedExposeKeyValuePairsFromFluentApi(CapturedLogs logs) {
         LOG.atWarn().addKeyValue("filterName", "myFilterDef").log("Plugin is deprecated");
 
-        var event = LoggingEventAssert.assertThat(logs.logged(LogSquelcherAssertionTest.class, Level.WARN).get(0));
-        event.formattedMessage().isEqualTo("Plugin is deprecated");
-        event.containsKeyValue("filterName", "myFilterDef");
+        var eventAssert = LoggingEventAssert.assertThat(
+                logs.logged(LogSquelcherAssertionTest.class, Level.WARN)).singleElement();
+        eventAssert.formattedMessage().isEqualTo("Plugin is deprecated");
+        eventAssert.containsKeyValue("filterName", "myFilterDef");
     }
 }

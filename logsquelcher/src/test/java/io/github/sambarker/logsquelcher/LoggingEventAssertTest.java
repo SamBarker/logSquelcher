@@ -17,26 +17,23 @@ class LoggingEventAssertTest {
     private static final Logger LOG = LoggerFactory.getLogger(LoggingEventAssertTest.class);
 
     @Test
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings({"deprecation", "removal"})
     void hasFormattedMessageStillWorksWhileDeprecated(CapturedLogs logs) {
         LOG.warn("plugin {} is deprecated", "myPlugin");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .hasFormattedMessage("plugin myPlugin is deprecated"))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasFormattedMessage("plugin myPlugin is deprecated");
     }
 
     @Test
     void messageTemplateReturnsRawTemplate(CapturedLogs logs) {
         LOG.warn("caught exception: {} closing channel", "boom");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .messageTemplate()
-                        .contains("closing channel")
-                        .contains("{}"))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .messageTemplate()
+                .contains("closing channel", "{}");
     }
 
     @Test
@@ -44,7 +41,8 @@ class LoggingEventAssertTest {
         LOG.warn("caught exception: {} closing channel", "boom");
 
         assertThatThrownBy(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
                         .messageTemplate()
                         .contains("boom"))
                 .isInstanceOf(AssertionError.class);
@@ -54,11 +52,10 @@ class LoggingEventAssertTest {
     void formattedMessagePassesWhenMessageMatches(CapturedLogs logs) {
         LOG.warn("plugin {} is deprecated", "myPlugin");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .formattedMessage()
-                        .isEqualTo("plugin myPlugin is deprecated"))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .formattedMessage()
+                .isEqualTo("plugin myPlugin is deprecated");
     }
 
     @Test
@@ -66,7 +63,8 @@ class LoggingEventAssertTest {
         LOG.warn("actual message");
 
         assertThatThrownBy(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
                         .formattedMessage()
                         .isEqualTo("different message"))
                 .isInstanceOf(AssertionError.class);
@@ -76,22 +74,20 @@ class LoggingEventAssertTest {
     void formattedMessageInterpolatesPlaceholders(CapturedLogs logs) {
         LOG.warn("caught exception: {} closing channel", "boom");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .formattedMessage()
-                        .contains("boom")
-                        .doesNotContain("{}"))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .formattedMessage()
+                .contains("boom")
+                .doesNotContain("{}");
     }
 
     @Test
     void containsKeyValuePassesWhenKvPairPresent(CapturedLogs logs) {
         LOG.atWarn().addKeyValue("filterName", "myFilterDef").log("Plugin is deprecated");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .containsKeyValue("filterName", "myFilterDef"))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .containsKeyValue("filterName", "myFilterDef");
     }
 
     @Test
@@ -99,7 +95,8 @@ class LoggingEventAssertTest {
         LOG.atWarn().addKeyValue("filterName", "myFilterDef").log("Plugin is deprecated");
 
         assertThatThrownBy(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
                         .containsKeyValue("filterName", "wrongValue"))
                 .isInstanceOf(AssertionError.class);
     }
@@ -109,20 +106,31 @@ class LoggingEventAssertTest {
         LOG.warn("plain message");
 
         assertThatThrownBy(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
                         .containsKeyValue("filterName", "anything"))
                 .isInstanceOf(AssertionError.class);
     }
 
     @Test
     void assertionsAreChainable(CapturedLogs logs) {
+        LOG.atWarn().addKeyValue("k", "v").addKeyValue("k2", "v2").log("hello {}", "world");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .containsKeyValue("k", "v")
+                .hasKeyValues(Map.of("k", "v", "k2", "v2"));
+    }
+
+    @Test
+    void formattedMessageCanBeChainedAfterKeyValueAssertion(CapturedLogs logs) {
         LOG.atWarn().addKeyValue("k", "v").log("hello {}", "world");
 
-        var event = assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0));
-        assertThatCode(() -> {
-            event.formattedMessage().isEqualTo("hello world");
-            event.containsKeyValue("k", "v");
-        }).doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .containsKeyValue("k", "v")
+                .formattedMessage()
+                .isEqualTo("hello world");
     }
 
     @Test
@@ -157,20 +165,18 @@ class LoggingEventAssertTest {
     void hasKeyValuesPassesWhenAllEntriesPresent(CapturedLogs logs) {
         LOG.atWarn().addKeyValue("a", "1").addKeyValue("b", "2").log("msg");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .hasKeyValues(Map.of("a", "1", "b", "2")))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasKeyValues(Map.of("a", "1", "b", "2"));
     }
 
     @Test
     void hasKeyValuesPassesWhenMapIsSubsetOfPairs(CapturedLogs logs) {
         LOG.atWarn().addKeyValue("a", "1").addKeyValue("b", "2").log("msg");
 
-        assertThatCode(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
-                        .hasKeyValues(Map.of("a", "1")))
-                .doesNotThrowAnyException();
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasKeyValues(Map.of("a", "1"));
     }
 
     @Test
@@ -178,7 +184,8 @@ class LoggingEventAssertTest {
         LOG.atWarn().addKeyValue("a", "1").log("msg");
 
         assertThatThrownBy(() ->
-                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN).get(0))
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
                         .hasKeyValues(Map.of("a", "1", "b", "2")))
                 .isInstanceOf(AssertionError.class);
     }
