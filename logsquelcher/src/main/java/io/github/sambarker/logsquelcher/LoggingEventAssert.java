@@ -71,6 +71,15 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     }
 
     /**
+     * Verifies that the event was logged at {@code expected}.
+     */
+    public LoggingEventAssert hasLevel(Level expected) {
+        isNotNull();
+        Assertions.assertThat(actual.getLevel()).as("log level").isEqualTo(expected);
+        return this;
+    }
+
+    /**
      * Verifies that the SLF4J-formatted message (placeholders resolved) equals {@code expected}.
      *
      * @deprecated Use {@link #formattedMessage()}{@code .isEqualTo(expected)} instead.

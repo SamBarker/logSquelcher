@@ -78,6 +78,21 @@ assertThat(logs.logged(MyService.class, Level.WARN))
     .isEqualTo("plugin foo not found");
 ```
 
+### Level
+
+| Method | What it checks |
+|---|---|
+| `hasLevel(Level expected)` | Event was logged at the given level |
+
+Returns `this`, so it chains with the other `LoggingEventAssert` methods:
+
+```java
+assertThat(logs.logged(MyService.class, Level.WARN))
+    .singleElement()
+    .hasLevel(Level.WARN)
+    .containsKeyValue("filterName", "myFilterDef");
+```
+
 ### Key-value pairs (structured logging)
 
 | Method | What it checks |
