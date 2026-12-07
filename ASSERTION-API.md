@@ -63,7 +63,8 @@ interpolated runtime values:
 
 ```java
 // "caught exception: {} closing channel" — assert the fixed phrase, ignore the exception text
-assertThat(logs.logged(MyService.class, Level.WARN).get(0))
+assertThat(logs.logged(MyService.class, Level.WARN))
+    .singleElement()
     .messageTemplate()
     .contains("closing channel");
 ```
@@ -71,7 +72,8 @@ assertThat(logs.logged(MyService.class, Level.WARN).get(0))
 Use `formattedMessage()` for exact or partial assertions on the fully-resolved message:
 
 ```java
-assertThat(logs.logged(MyService.class, Level.WARN).get(0))
+assertThat(logs.logged(MyService.class, Level.WARN))
+    .singleElement()
     .formattedMessage()
     .isEqualTo("plugin foo not found");
 ```

@@ -19,9 +19,11 @@ import java.util.Map;
  * <pre>{@code
  * import static io.github.sambarker.logsquelcher.LoggingEventAssert.assertThat;
  *
- * assertThat(ext.logged(MyService.class, Level.WARN))
- *     .hasFormattedMessage("Plugin is deprecated")
- *     .containsKeyValue("filterName", "myFilterDef");
+ * assertThat(logs.logged(MyService.class, Level.WARN))
+ *     .singleElement()
+ *     .containsKeyValue("filterName", "myFilterDef")
+ *     .formattedMessage()
+ *     .isEqualTo("Plugin is deprecated");
  * }</pre>
  */
 public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, LoggingEvent> {
