@@ -128,7 +128,8 @@ To assert that a specific fixed phrase was logged without caring about interpola
 navigate to the raw SLF4J template:
 
 ```java
-LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN).get(0))
+LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN))
+        .singleElement()
         .messageTemplate()
         .contains("closing channel");
 ```
@@ -136,9 +137,11 @@ LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN).get(0))
 ### Key-value pairs (structured logging)
 
 ```java
-var event = LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN).get(0));
-event.formattedMessage().isEqualTo("Plugin is deprecated");
-event.containsKeyValue("filterName", "myFilterDef");
+LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN))
+        .singleElement()
+        .containsKeyValue("filterName", "myFilterDef")
+        .formattedMessage()
+        .isEqualTo("Plugin is deprecated");
 ```
 
 ### Negative assertion
