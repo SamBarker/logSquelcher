@@ -54,7 +54,8 @@ class LogSquelcherIntegrationTest {
                 .assertStatistics(stats -> stats.started(1).failed(1));
 
         assertThat(appender.list)
-                .anyMatch(e -> e.getFormattedMessage().contains(LoggingFixture.REPLAYED_MESSAGE));
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains(LoggingFixture.REPLAYED_MESSAGE));
     }
 
     @Test
@@ -66,7 +67,8 @@ class LogSquelcherIntegrationTest {
                 .assertStatistics(stats -> stats.started(1).succeeded(1));
 
         assertThat(appender.list)
-                .noneMatch(e -> e.getFormattedMessage().contains(LoggingFixture.SUPPRESSED_MESSAGE));
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .noneMatch(message -> message.contains(LoggingFixture.SUPPRESSED_MESSAGE));
     }
 
     @Test
@@ -78,7 +80,8 @@ class LogSquelcherIntegrationTest {
                 .assertStatistics(stats -> stats.started(1).failed(1));
 
         assertThat(appender.list)
-                .anyMatch(e -> e.getFormattedMessage().contains(BeforeAllLoggingFixture.BEFORE_ALL_MESSAGE));
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains(BeforeAllLoggingFixture.BEFORE_ALL_MESSAGE));
     }
 
     @Test
@@ -90,7 +93,8 @@ class LogSquelcherIntegrationTest {
                 .assertStatistics(stats -> stats.started(1).failed(1));
 
         assertThat(appender.list)
-                .noneMatch(e -> e.getFormattedMessage().contains(ConcurrentFailingFixture.SUPPRESSED_MESSAGE));
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .noneMatch(message -> message.contains(ConcurrentFailingFixture.SUPPRESSED_MESSAGE));
     }
 
     @Test
