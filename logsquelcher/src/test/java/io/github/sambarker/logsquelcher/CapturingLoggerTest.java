@@ -2,12 +2,9 @@ package io.github.sambarker.logsquelcher;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.event.KeyValuePair;
 import org.slf4j.event.Level;
 
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class CapturingLoggerTest {
 
@@ -25,10 +22,12 @@ class CapturingLoggerTest {
         logger.warn("hello {}", "world");
 
         // Then
-        List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
-        assertEquals("hello {}", all.get(0).loggingEvent().getMessage());
-        assertArrayEquals(new Object[]{"world"}, all.get(0).loggingEvent().getArgumentArray());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.loggingEvent().getMessage()).isEqualTo("hello {}");
+                    assertThat(event.loggingEvent().getArgumentArray()).containsExactly("world");
+                });
     }
 
     @Test
@@ -40,7 +39,10 @@ class CapturingLoggerTest {
         logger.info("msg");
 
         // Then
-        assertEquals("com.example.Foo", EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLoggerName());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .extracting(e -> e.loggingEvent().getLoggerName())
+                .isEqualTo("com.example.Foo");
     }
 
     @Test
@@ -52,7 +54,10 @@ class CapturingLoggerTest {
         logger.error("boom");
 
         // Then
-        assertEquals(Level.ERROR, EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getLevel());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .extracting(e -> e.loggingEvent().getLevel())
+                .isEqualTo(Level.ERROR);
     }
 
     @Test
@@ -64,13 +69,14 @@ class CapturingLoggerTest {
         logger.atWarn().addKeyValue("requestId", "abc123").log("something happened");
 
         // Then
-        List<CapturedEvent> all = EventBuffer.extractWindow(0, Long.MAX_VALUE);
-        assertEquals(1, all.size());
-        List<KeyValuePair> kvps = all.get(0).loggingEvent().getKeyValuePairs();
-        assertNotNull(kvps);
-        assertEquals(1, kvps.size());
-        assertEquals("requestId", kvps.get(0).key);
-        assertEquals("abc123", kvps.get(0).value);
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .satisfies(event -> assertThat(event.loggingEvent().getKeyValuePairs())
+                        .singleElement()
+                        .satisfies(kv -> {
+                            assertThat(kv.key).isEqualTo("requestId");
+                            assertThat(kv.value).isEqualTo("abc123");
+                        }));
     }
 
     @Test
@@ -83,6 +89,9 @@ class CapturingLoggerTest {
         logger.warn("oops", ex);
 
         // Then
-        assertSame(ex, EventBuffer.extractWindow(0, Long.MAX_VALUE).get(0).loggingEvent().getThrowable());
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .extracting(e -> e.loggingEvent().getThrowable())
+                .isSameAs(ex);
     }
 }

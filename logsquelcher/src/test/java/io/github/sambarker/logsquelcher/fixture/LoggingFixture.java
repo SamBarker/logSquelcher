@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Test fixture for acceptance tests. Not named *Test so Surefire does not discover it directly.
- * Run via EngineTestKit in LogSquelcherAcceptanceTest.
+ * Run via EngineTestKit in LogSquelcherIntegrationTest.
  */
 @ExtendWith(LogSquelcherExtension.class)
 public class LoggingFixture {

@@ -10,7 +10,7 @@ import org.slf4j.spi.SLF4JServiceProvider;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class LogSquelcherSLF4JProviderTest {
 
@@ -22,7 +22,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider, simple, real));
 
-        assertSame(real.factory, result);
+        assertThat(result).isSameAs(real.factory);
     }
 
     @Test
@@ -32,8 +32,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider, simple));
 
-        assertNotNull(result);
-        assertSame(simple.getLoggerFactory(), result);
+        assertThat(result).isSameAs(simple.getLoggerFactory());
     }
 
     @Test
@@ -42,7 +41,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider));
 
-        assertNull(result);
+        assertThat(result).isNull();
     }
 
     @Test
@@ -54,7 +53,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider, simple, first, second));
 
-        assertSame(first.factory, result);
+        assertThat(result).isSameAs(first.factory);
     }
 
     @Test
@@ -64,7 +63,7 @@ class LogSquelcherSLF4JProviderTest {
 
         ILoggerFactory result = provider.selectDelegate(List.of(provider, real));
 
-        assertSame(real.factory, result);
+        assertThat(result).isSameAs(real.factory);
     }
 
     // --- test doubles ---

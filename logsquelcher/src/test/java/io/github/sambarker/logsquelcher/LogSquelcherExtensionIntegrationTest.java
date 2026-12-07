@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class LogSquelcherExtensionIntegrationTest {
 
@@ -35,7 +35,9 @@ class LogSquelcherExtensionIntegrationTest {
 
         // Then
         List<CapturedEvent> events = EventBuffer.extractWindow(start, end);
-        assertTrue(events.stream().anyMatch(e -> "captured warning".equals(e.loggingEvent().getMessage())));
+        assertThat(events)
+                .extracting(e -> e.loggingEvent().getMessage())
+                .contains("captured warning");
     }
 
     @Test
@@ -49,7 +51,9 @@ class LogSquelcherExtensionIntegrationTest {
         List<CapturedEvent> events = EventBuffer.extractWindow(start, end);
 
         // Then
-        assertTrue(events.stream().noneMatch(e -> "before the window".equals(e.loggingEvent().getMessage())));
+        assertThat(events)
+                .extracting(e -> e.loggingEvent().getMessage())
+                .doesNotContain("before the window");
     }
 
     @Test
@@ -62,6 +66,6 @@ class LogSquelcherExtensionIntegrationTest {
         List<CapturedEvent> events = EventBuffer.extractWindow(start, end);
 
         // Then
-        assertTrue(events.isEmpty());
+        assertThat(events).isEmpty();
     }
 }

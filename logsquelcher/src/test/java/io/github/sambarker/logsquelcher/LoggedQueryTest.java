@@ -6,8 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LoggedQueryTest {
@@ -19,11 +17,12 @@ class LoggedQueryTest {
     void loggedReturnsSingleMatchingEventByLoggerAndLevel(CapturedLogs logs) {
         LOG.warn("expected warning");
 
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class, Level.WARN);
-
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).getMessage()).isEqualTo("expected warning");
-        assertThat(events.get(0).getLevel()).isEqualTo(Level.WARN);
+        assertThat(logs.logged(LoggedQueryTest.class, Level.WARN))
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.getMessage()).isEqualTo("expected warning");
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                });
     }
 
     @Test
@@ -31,36 +30,28 @@ class LoggedQueryTest {
         LOG.warn("first warning");
         LOG.warn("second warning");
 
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class, Level.WARN);
-
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).getMessage()).isEqualTo("first warning");
-        assertThat(events.get(1).getMessage()).isEqualTo("second warning");
+        assertThat(logs.logged(LoggedQueryTest.class, Level.WARN))
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("first warning", "second warning");
     }
 
     @Test
     void loggedReturnsEmptyListWhenNoEventsMatchLevel(CapturedLogs logs) {
         LOG.info("info only");
 
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class, Level.WARN);
-
-        assertThat(events).isEmpty();
+        assertThat(logs.logged(LoggedQueryTest.class, Level.WARN)).isEmpty();
     }
 
     @Test
     void loggedReturnsEmptyListWhenNoEventsMatchLogger(CapturedLogs logs) {
         LOG.warn("from this logger");
 
-        List<LoggingEvent> events = logs.logged(String.class, Level.WARN);
-
-        assertThat(events).isEmpty();
+        assertThat(logs.logged(String.class, Level.WARN)).isEmpty();
     }
 
     @Test
     void loggedReturnsEmptyListWhenNothingCaptured(CapturedLogs logs) {
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class, Level.WARN);
-
-        assertThat(events).isEmpty();
+        assertThat(logs.logged(LoggedQueryTest.class, Level.WARN)).isEmpty();
     }
 
     @Test
@@ -69,16 +60,14 @@ class LoggedQueryTest {
         LOG.info("info message");
         LOG.warn("warn message");
 
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class);
-
-        assertThat(events).hasSize(3);
+        assertThat(logs.logged(LoggedQueryTest.class))
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("debug message", "info message", "warn message");
     }
 
     @Test
     void loggedWithoutLevelReturnsEmptyListWhenNothingCaptured(CapturedLogs logs) {
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class);
-
-        assertThat(events).isEmpty();
+        assertThat(logs.logged(LoggedQueryTest.class)).isEmpty();
     }
 
     @Test
@@ -86,10 +75,10 @@ class LoggedQueryTest {
         LOG.warn("from this logger");
         OTHER_LOG.warn("from other logger");
 
-        List<LoggingEvent> events = logs.logged(LoggedQueryTest.class);
-
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).getMessage()).isEqualTo("from this logger");
+        assertThat(logs.logged(LoggedQueryTest.class))
+                .singleElement()
+                .extracting(LoggingEvent::getMessage)
+                .isEqualTo("from this logger");
     }
 
     @Test
@@ -97,15 +86,13 @@ class LoggedQueryTest {
         LOG.warn("from this logger");
         OTHER_LOG.info("from other logger");
 
-        List<LoggingEvent> events = logs.logged();
-
-        assertThat(events).hasSize(2);
+        assertThat(logs.logged())
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("from this logger", "from other logger");
     }
 
     @Test
     void loggedWithNoArgsReturnsEmptyListWhenNothingCaptured(CapturedLogs logs) {
-        List<LoggingEvent> events = logs.logged();
-
-        assertThat(events).isEmpty();
+        assertThat(logs.logged()).isEmpty();
     }
 }
