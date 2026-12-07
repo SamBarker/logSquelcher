@@ -1,6 +1,5 @@
 package io.github.sambarker.logsquelcher;
 
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -158,7 +157,37 @@ class LoggingEventAssertTest {
 
         assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
                 .hasSize(2)
-                .allSatisfy(event -> Assertions.assertThat(event.getLevel()).isEqualTo(Level.WARN));
+                .allSatisfy(event -> assertThat(event).hasLevel(Level.WARN));
+    }
+
+    @Test
+    void hasLevelPassesWhenLevelMatches(CapturedLogs logs) {
+        LOG.warn("msg");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasLevel(Level.WARN);
+    }
+
+    @Test
+    void hasLevelFailsWhenLevelDiffers(CapturedLogs logs) {
+        LOG.warn("msg");
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasLevel(Level.ERROR))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasLevelIsChainable(CapturedLogs logs) {
+        LOG.atWarn().addKeyValue("k", "v").log("msg");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasLevel(Level.WARN)
+                .containsKeyValue("k", "v");
     }
 
     @Test
