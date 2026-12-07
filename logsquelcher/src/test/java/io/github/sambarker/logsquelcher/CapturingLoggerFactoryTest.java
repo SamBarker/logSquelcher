@@ -1,16 +1,17 @@
 package io.github.sambarker.logsquelcher;
 
+import io.github.sambarker.logsquelcher.fixture.AbstractTestLogger;
 import org.junit.jupiter.api.Test;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Marker;
 import org.slf4j.event.KeyValuePair;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
-import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.LoggingEventBuilder;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -146,11 +147,11 @@ class CapturingLoggerFactoryTest {
 
     // --- test doubles ---
 
-    private static class StubBackendLogger extends AbstractLogger implements LoggingEventAware {
+    private static class StubBackendLogger extends AbstractTestLogger implements LoggingEventAware {
         private final List<LoggingEvent> received;
 
         StubBackendLogger(String name, List<LoggingEvent> received) {
-            this.name = name;
+            super(name);
             this.received = received;
         }
 
@@ -158,30 +159,13 @@ class CapturingLoggerFactoryTest {
         public void log(LoggingEvent event) {
             received.add(event);
         }
-
-        @Override
-        protected void handleNormalizedLoggingCall(Level level, Marker marker,
-                String msg, Object[] args, Throwable t) {
-        }
-
-        @Override public String getFullyQualifiedCallerName() { return null; }
-        @Override public boolean isTraceEnabled() { return true; }
-        @Override public boolean isTraceEnabled(Marker m) { return true; }
-        @Override public boolean isDebugEnabled() { return true; }
-        @Override public boolean isDebugEnabled(Marker m) { return true; }
-        @Override public boolean isInfoEnabled() { return true; }
-        @Override public boolean isInfoEnabled(Marker m) { return true; }
-        @Override public boolean isWarnEnabled() { return true; }
-        @Override public boolean isWarnEnabled(Marker m) { return true; }
-        @Override public boolean isErrorEnabled() { return true; }
-        @Override public boolean isErrorEnabled(Marker m) { return true; }
     }
 
-    private static class WarnOnlyStubLogger extends AbstractLogger implements LoggingEventAware {
+    private static class WarnOnlyStubLogger extends AbstractTestLogger implements LoggingEventAware {
         private final List<LoggingEvent> received;
 
         WarnOnlyStubLogger(String name, List<LoggingEvent> received) {
-            this.name = name;
+            super(EnumSet.of(Level.WARN, Level.ERROR), name);
             this.received = received;
         }
 
@@ -189,52 +173,20 @@ class CapturingLoggerFactoryTest {
         public void log(LoggingEvent event) {
             received.add(event);
         }
-
-        @Override
-        protected void handleNormalizedLoggingCall(Level level, Marker marker,
-                String msg, Object[] args, Throwable t) {
-        }
-
-        @Override public String getFullyQualifiedCallerName() { return null; }
-        @Override public boolean isTraceEnabled() { return false; }
-        @Override public boolean isTraceEnabled(Marker m) { return false; }
-        @Override public boolean isDebugEnabled() { return false; }
-        @Override public boolean isDebugEnabled(Marker m) { return false; }
-        @Override public boolean isInfoEnabled() { return false; }
-        @Override public boolean isInfoEnabled(Marker m) { return false; }
-        @Override public boolean isWarnEnabled() { return true; }
-        @Override public boolean isWarnEnabled(Marker m) { return true; }
-        @Override public boolean isErrorEnabled() { return true; }
-        @Override public boolean isErrorEnabled(Marker m) { return true; }
     }
 
-    private static class NonLoggingEventAwareLogger extends AbstractLogger {
-        NonLoggingEventAwareLogger(String name) { this.name = name; }
-
-        @Override
-        protected void handleNormalizedLoggingCall(Level level, Marker marker,
-                String msg, Object[] args, Throwable t) {
+    private static class NonLoggingEventAwareLogger extends AbstractTestLogger {
+        NonLoggingEventAwareLogger(String name) {
+            super(name);
         }
-
-        @Override public String getFullyQualifiedCallerName() { return null; }
-        @Override public boolean isTraceEnabled() { return true; }
-        @Override public boolean isTraceEnabled(Marker m) { return true; }
-        @Override public boolean isDebugEnabled() { return true; }
-        @Override public boolean isDebugEnabled(Marker m) { return true; }
-        @Override public boolean isInfoEnabled() { return true; }
-        @Override public boolean isInfoEnabled(Marker m) { return true; }
-        @Override public boolean isWarnEnabled() { return true; }
-        @Override public boolean isWarnEnabled(Marker m) { return true; }
-        @Override public boolean isErrorEnabled() { return true; }
-        @Override public boolean isErrorEnabled(Marker m) { return true; }
     }
 
     /** Mimics log4j2's Log4jLogger: not LoggingEventAware, fluent API via its own builder. */
-    private static class FluentBackendLogger extends AbstractLogger {
+    private static class FluentBackendLogger extends AbstractTestLogger {
         private final RecordingEventBuilder builder;
 
         FluentBackendLogger(String name, RecordingEventBuilder builder) {
-            this.name = name;
+            super(name);
             this.builder = builder;
         }
 
@@ -242,23 +194,6 @@ class CapturingLoggerFactoryTest {
         public LoggingEventBuilder makeLoggingEventBuilder(Level level) {
             return builder;
         }
-
-        @Override
-        protected void handleNormalizedLoggingCall(Level level, Marker marker,
-                String msg, Object[] args, Throwable t) {
-        }
-
-        @Override public String getFullyQualifiedCallerName() { return null; }
-        @Override public boolean isTraceEnabled() { return true; }
-        @Override public boolean isTraceEnabled(Marker m) { return true; }
-        @Override public boolean isDebugEnabled() { return true; }
-        @Override public boolean isDebugEnabled(Marker m) { return true; }
-        @Override public boolean isInfoEnabled() { return true; }
-        @Override public boolean isInfoEnabled(Marker m) { return true; }
-        @Override public boolean isWarnEnabled() { return true; }
-        @Override public boolean isWarnEnabled(Marker m) { return true; }
-        @Override public boolean isErrorEnabled() { return true; }
-        @Override public boolean isErrorEnabled(Marker m) { return true; }
     }
 
     private static class RecordingEventBuilder implements LoggingEventBuilder {

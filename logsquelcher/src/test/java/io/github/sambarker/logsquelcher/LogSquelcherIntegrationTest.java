@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.github.sambarker.logsquelcher.fixture.AbstractTestLogger;
 import io.github.sambarker.logsquelcher.fixture.BeforeAllLoggingFixture;
 import io.github.sambarker.logsquelcher.fixture.ConcurrentAssertingFixture;
 import io.github.sambarker.logsquelcher.fixture.ConcurrentFailingFixture;
@@ -16,7 +17,6 @@ import org.slf4j.ILoggerFactory;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Marker;
 import org.slf4j.event.Level;
-import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.helpers.MessageFormatter;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -121,29 +121,13 @@ class LogSquelcherIntegrationTest {
         AtomicReference<Level> capturedLevel = new AtomicReference<>();
         AtomicReference<String> capturedMsg = new AtomicReference<>();
 
-        ILoggerFactory nonAwareDelegate = name -> new AbstractLogger() {
-            {
-                this.name = name;
-            }
-
+        ILoggerFactory nonAwareDelegate = name -> new AbstractTestLogger(name) {
             @Override
             protected void handleNormalizedLoggingCall(Level level, Marker marker,
                     String msg, Object[] args, Throwable t) {
                 capturedLevel.set(level);
                 capturedMsg.set(MessageFormatter.arrayFormat(msg, args, t).getMessage());
             }
-
-            @Override public String getFullyQualifiedCallerName() { return null; }
-            @Override public boolean isTraceEnabled() { return true; }
-            @Override public boolean isTraceEnabled(Marker m) { return true; }
-            @Override public boolean isDebugEnabled() { return true; }
-            @Override public boolean isDebugEnabled(Marker m) { return true; }
-            @Override public boolean isInfoEnabled() { return true; }
-            @Override public boolean isInfoEnabled(Marker m) { return true; }
-            @Override public boolean isWarnEnabled() { return true; }
-            @Override public boolean isWarnEnabled(Marker m) { return true; }
-            @Override public boolean isErrorEnabled() { return true; }
-            @Override public boolean isErrorEnabled(Marker m) { return true; }
         };
 
         var factory = new CapturingLoggerFactory(nonAwareDelegate);
