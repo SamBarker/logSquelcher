@@ -32,8 +32,9 @@ class CapturingLoggerFactoryTest {
         factory.replay(event);
 
         // Then
-        assertThat(received).hasSize(1);
-        assertThat(received.get(0).getMessage()).isEqualTo("hello");
+        assertThat(received)
+                .extracting(LoggingEvent::getMessage)
+                .containsExactly("hello");
     }
 
     @Test
@@ -132,9 +133,12 @@ class CapturingLoggerFactoryTest {
         factory.replay(event);
 
         // Then
-        assertThat(builder.keyValuePairs).hasSize(1);
-        assertThat(builder.keyValuePairs.get(0).key).isEqualTo("requestId");
-        assertThat(builder.keyValuePairs.get(0).value).isEqualTo("abc-123");
+        assertThat(builder.keyValuePairs)
+                .singleElement()
+                .satisfies(kv -> {
+                    assertThat(kv.key).isEqualTo("requestId");
+                    assertThat(kv.value).isEqualTo("abc-123");
+                });
         assertThat(builder.message).isEqualTo("hello {}");
         assertThat(builder.arguments).containsExactly("world");
         assertThat(builder.cause).isSameAs(boom);
