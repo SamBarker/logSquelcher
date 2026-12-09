@@ -12,9 +12,10 @@ import java.lang.annotation.Target;
 /**
  * Declares the effective log level for a specific logger in a test method or class.
  * <p>
- * When present, {@code isXxxEnabled()} methods on the specified logger will respect this level
- * instead of delegating to the backend logger's configured level. This allows tests to
- * capture logs at levels that would otherwise be filtered out by the backend.
+ * When present, {@code isXxxEnabled()} methods on the named logger — and its descendants, or
+ * every logger when set on ROOT — respect this level instead of delegating to the backend
+ * logger's configured level. This allows tests to capture logs at levels that would otherwise
+ * be filtered out by the backend.
  * <p>
  * Without this annotation, {@code isXxxEnabled()} delegates to the backend logger,
  * meaning tests will only capture logs at levels the backend has enabled.
@@ -27,6 +28,9 @@ import java.lang.annotation.Target;
  *         {@code @AfterAll}.</li>
  *     <li><strong>Method overrides class:</strong> If both are present, the method-level annotation
  *         takes precedence for that test's execution.</li>
+ *     <li><strong>Restored on exit:</strong> When a scope ends, whatever level was in force before
+ *         it — an enclosing class's annotation, if any — is restored, so a nested class's
+ *         overrides never erase those of its outer class.</li>
  * </ul>
  * <p>
  * Example using logger class:
@@ -38,7 +42,9 @@ import java.lang.annotation.Target;
  *     subject.doSomething();
  *
  *     assertThat(logs.logged(MyService.class, Level.DEBUG))
- *         .isNotEmpty();
+ *         .singleElement()
+ *         .formattedMessage()
+ *         .isEqualTo("expected message");
  * }
  * </pre>
  * <p>
@@ -66,19 +72,35 @@ import java.lang.annotation.Target;
  * void testMultipleLoggers(CapturedLogs logs) { ... }
  * </pre>
  * <p>
- * Method-level annotations take precedence over class-level annotations for the same logger.
+ * The level applies to the named logger and its descendants, following the usual logger-name
+ * hierarchy: an override on {@code com.example} covers {@code com.example.Foo} (but not
+ * {@code com.exampleother.Foo}), and the most specific annotation wins.
  * <p>
  * This annotation is meta-annotated with {@link ExtendWith @ExtendWith(LogSquelcherExtension.class)},
  * so applying it registers the extension automatically — no explicit {@code @ExtendWith} or
  * extension autodetection is required.
  * <p>
- * <strong>Replay limitation:</strong> this annotation only controls what gets captured. Replay-on-failure
- * forwards each captured event through the real backend logger, which re-applies its own configured
- * level. Lowering the effective level below what the backend allows (e.g. {@code DEBUG} over a backend
- * pinned to {@code INFO}) makes the log capturable and assertable via {@link CapturedLogs}, but it will
- * not appear in the console output on failure — the backend filters it out on the way through. Raising
- * the effective level (e.g. {@code WARN} over an {@code INFO} backend) does not have this problem: anything
- * that survives the higher bar also clears the backend's lower one.
+ * <strong>Replay:</strong> events this annotation enables <em>below</em> the backend's configured
+ * level are captured and assertable like any other. On failure they are replayed carrying the
+ * {@link #MARKER_NAME} marker — but only if the backend config accepts that marker:
+ * <ul>
+ *     <li><strong>log4j2:</strong> {@code <MarkerFilter marker="LOGSQUELCHER_EFFECTIVE_LOG_LEVEL"
+ *         onMatch="ACCEPT" onMismatch="NEUTRAL"/>} placed directly under
+ *         {@code <Configuration>}</li>
+ *     <li><strong>logback:</strong> {@code <turboFilter
+ *         class="ch.qos.logback.classic.turbo.MarkerFilter"><Marker>
+ *         LOGSQUELCHER_EFFECTIVE_LOG_LEVEL</Marker><OnMatch>ACCEPT</OnMatch></turboFilter>}</li>
+ *     <li><strong>slf4j-simple:</strong> ignores markers, so it can never emit these events</li>
+ * </ul>
+ * Without such a filter the forced events are dropped from the failure output, and logsquelcher
+ * replays a WARN caveat reporting how many were dropped and which configuration to add.
+ * {@link CapturedLogs} assertions see the events either way. The annotation overrides
+ * <em>logger</em> levels only — a destination's threshold (log4j2 {@code AppenderRef level},
+ * logback {@code ThresholdFilter}) still applies.
+ * <p>
+ * <strong>Concurrency:</strong> overrides are JVM-global while in force. In
+ * {@code @Execution(CONCURRENT)} classes they also affect concurrently running tests in the
+ * same JVM.
  */
 @Repeatable(EffectiveLevels.class)
 @Target({ElementType.METHOD, ElementType.TYPE})

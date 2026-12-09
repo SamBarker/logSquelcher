@@ -156,7 +156,8 @@ By default, `isXxxEnabled()` methods delegate to the backend logger's configured
 tests will only capture logs at levels the backend has enabled. If your backend defaults to INFO,
 code gated by `if (log.isDebugEnabled())` won't execute during tests.
 
-Use `@EffectiveLogLevel` to override the backend's level for a specific logger:
+Use `@EffectiveLogLevel` to override the backend's level for a specific logger (and its
+descendants — or every logger, when set on the ROOT logger):
 
 ```java
 @Test
@@ -177,6 +178,9 @@ Use `loggerName` for third-party loggers or omit both to enable globally:
 @EffectiveLogLevel(level = Level.TRACE)  // Global: sets ROOT logger
 ```
 
+An override on `com.example` also covers `com.example.Foo` (but not `com.exampleother.Foo`),
+following the usual logger-name hierarchy; the most specific annotation wins.
+
 The annotation is repeatable to configure multiple loggers:
 
 ```java
@@ -190,17 +194,34 @@ void testMultipleLoggers(CapturedLogs logs) { ... }
 - **Method-level:** Applies to that test's entire execution — `@BeforeEach`, test method, and `@AfterEach`
 - **Class-level:** Applies to everything — `@BeforeAll`, all test executions, `@AfterAll`
 - **Method overrides class:** Method-level takes precedence over class-level for that specific logger
+- **Restored on exit:** when a scope ends, whatever level was in force before it is restored, so a
+  nested class's overrides never erase its outer class's
+
+Overrides are JVM-global while in force: in `@Execution(CONCURRENT)` classes they also affect
+concurrently running tests.
 
 Without the annotation, `isXxxEnabled()` delegates to the backend logger's configured level, as in version 0.2.1.
 
-**Replay limitation:** `@EffectiveLogLevel` only controls what gets *captured*. Replay-on-failure
-forwards each event through the real backend, which re-applies its own configured level. If you use
-`@EffectiveLogLevel` to lower the effective level below what the backend allows (e.g. `DEBUG` over a
-backend pinned to `INFO`), the debug log is captured and assertable via `CapturedLogs`, but it will
-**not** appear in the console output on failure — the backend filters it out on the way through. This
-only affects console replay; `CapturedLogs` assertions are unaffected either way. Raising the
-effective level (e.g. `WARN` over an `INFO` backend) doesn't have this problem, since anything that
-survives the higher bar also clears the backend's lower one.
+**Replay of below-backend-level events:** events `@EffectiveLogLevel` enables below the backend's
+configured level are captured and replayed on failure carrying the
+`LOGSQUELCHER_EFFECTIVE_LOG_LEVEL` marker — but only if the backend config accepts that marker:
+
+```xml
+<!-- log4j2: place directly under <Configuration> -->
+<MarkerFilter marker="LOGSQUELCHER_EFFECTIVE_LOG_LEVEL" onMatch="ACCEPT" onMismatch="NEUTRAL"/>
+
+<!-- logback: a turbo filter -->
+<turboFilter class="ch.qos.logback.classic.turbo.MarkerFilter">
+    <Marker>LOGSQUELCHER_EFFECTIVE_LOG_LEVEL</Marker>
+    <OnMatch>ACCEPT</OnMatch>
+</turboFilter>
+```
+
+slf4j-simple ignores markers, so it can never emit these events. Without such a filter the events
+are dropped from the failure output and a WARN caveat reports how many were dropped and the
+configuration to add; `CapturedLogs` assertions see the events either way. The annotation overrides
+*logger* levels only — appender thresholds (log4j2 `AppenderRef level`, logback `ThresholdFilter`)
+still apply.
 
 ## Realtime mode
 

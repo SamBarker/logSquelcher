@@ -143,6 +143,9 @@ void testWithGlobalDebug(CapturedLogs logs) {
 }
 ```
 
+An override on `com.example` also covers `com.example.Foo` (but not `com.exampleother.Foo`),
+following the usual logger-name hierarchy; the most specific annotation wins.
+
 The annotation is repeatable to configure multiple loggers:
 
 ```java
@@ -159,6 +162,34 @@ void testMultipleLoggers(CapturedLogs logs) { ... }
 - **Class-level `@EffectiveLogLevel`:** Applies to the entire class lifecycle —
   `@BeforeAll`, all test executions, `@AfterAll`.
 - **Method overrides class:** Method-level takes precedence over class-level for that specific logger.
+- **Restored on exit:** when a scope ends, whatever level was in force before it is restored,
+  so a nested class's overrides never erase its outer class's.
+
+Overrides are JVM-global while in force: in `@Execution(CONCURRENT)` classes they also affect
+concurrently running tests.
+
+### Replay of below-backend-level events
+
+Events `@EffectiveLogLevel` enables below the backend's configured level are captured and
+assertable like any other. On failure they replay carrying the `LOGSQUELCHER_EFFECTIVE_LOG_LEVEL`
+marker — but only if the backend config accepts that marker:
+
+```xml
+<!-- log4j2: place directly under <Configuration> -->
+<MarkerFilter marker="LOGSQUELCHER_EFFECTIVE_LOG_LEVEL" onMatch="ACCEPT" onMismatch="NEUTRAL"/>
+
+<!-- logback: a turbo filter -->
+<turboFilter class="ch.qos.logback.classic.turbo.MarkerFilter">
+    <Marker>LOGSQUELCHER_EFFECTIVE_LOG_LEVEL</Marker>
+    <OnMatch>ACCEPT</OnMatch>
+</turboFilter>
+```
+
+slf4j-simple ignores markers, so it can never emit these events. Without such a filter the
+events are dropped from the failure output and a WARN caveat reports how many were dropped and
+the configuration to add; `CapturedLogs` assertions see the events either way. The annotation
+overrides *logger* levels only — appender thresholds (log4j2 `AppenderRef level`, logback
+`ThresholdFilter`) still apply.
 
 ## Concurrent execution
 
