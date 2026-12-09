@@ -17,6 +17,7 @@ import org.slf4j.event.LoggingEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallback, BeforeEachCallback,
         AfterEachCallback, TestWatcher, ParameterResolver {
@@ -28,6 +29,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
     private static final String BEFORE_ALL_SNAPSHOT_KEY = "beforeAllSnapshot";
     private static final String CAVEAT_LOGGER_NAME = "logsquelcher";
     private static final String APPLIED_OVERRIDES_KEY = "appliedOverrides";
+    private static final AtomicBoolean FORCED_DROP_REPORTED = new AtomicBoolean();
 
     @Override
     public void beforeAll(ExtensionContext context) {
@@ -90,6 +92,10 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         if (isConcurrent(context)) {
             replay(caveatEvent(context, eventCount));
         }
+        int forcedDropCount = countForcedDrops(beforeAllSnapshot, window);
+        if (forcedDropCount > 0) {
+            replay(forcedDropCaveatEvent(forcedDropCount));
+        }
         if (beforeAllSnapshot != null) {
             beforeAllSnapshot.forEach(e -> replay(e.loggingEvent()));
         }
@@ -130,6 +136,46 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
                 System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null, null);
     }
 
+    private static int countForcedDrops(List<CapturedEvent> beforeAllSnapshot, List<CapturedEvent> window) {
+        if (!(LoggerFactory.getILoggerFactory() instanceof CapturingLoggerFactory factory)) {
+            return 0;
+        }
+        int dropped = 0;
+        if (beforeAllSnapshot != null) {
+            for (CapturedEvent event : beforeAllSnapshot) {
+                if (factory.wouldDrop(event.loggingEvent())) {
+                    dropped++;
+                }
+            }
+        }
+        for (CapturedEvent event : window) {
+            if (factory.wouldDrop(event.loggingEvent())) {
+                dropped++;
+            }
+        }
+        return dropped;
+    }
+
+    private static LogSquelcherLoggingEvent forcedDropCaveatEvent(int count) {
+        return forcedDropCaveatEvent(count + " captured event(s) that @EffectiveLogLevel enabled below the"
+                + " backend's configured level cannot reach the log output");
+    }
+
+    private static LogSquelcherLoggingEvent forcedDropCaveatEvent(String what) {
+        return new LogSquelcherLoggingEvent(Level.WARN, CAVEAT_LOGGER_NAME, forcedDropCaveatMessage(what),
+                null, null, System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null, null);
+    }
+
+    private static String forcedDropCaveatMessage(String what) {
+        return "EFFECTIVE LOG LEVEL — " + what + ": the backend config does not accept"
+                + " the LOGSQUELCHER_EFFECTIVE_LOG_LEVEL marker. Add a marker filter to the backend — log4j2:"
+                + " <MarkerFilter marker=\"LOGSQUELCHER_EFFECTIVE_LOG_LEVEL\" onMatch=\"ACCEPT\""
+                + " onMismatch=\"NEUTRAL\"/> as a direct child of <Configuration>; logback: <turboFilter"
+                + " class=\"ch.qos.logback.classic.turbo.MarkerFilter\">"
+                + "<Marker>LOGSQUELCHER_EFFECTIVE_LOG_LEVEL</Marker><OnMatch>ACCEPT</OnMatch></turboFilter>."
+                + " The events remain available to CapturedLogs assertions.";
+    }
+
     private static void replay(LoggingEvent event) {
         if (LoggerFactory.getILoggerFactory() instanceof CapturingLoggerFactory factory) {
             factory.replay(event);
@@ -138,6 +184,17 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
 
     private static ExtensionContext.Store store(ExtensionContext context) {
         return context.getStore(NAMESPACE);
+    }
+
+    static void reportForcedDropOnce() {
+        if (FORCED_DROP_REPORTED.compareAndSet(false, true)) {
+            replay(forcedDropCaveatEvent("events that @EffectiveLogLevel enabled below the backend's configured"
+                    + " level are being dropped from the realtime log output (reported once per JVM)"));
+        }
+    }
+
+    static void resetForcedDropReporting() {
+        FORCED_DROP_REPORTED.set(false);
     }
 
     private static List<AppliedOverride> applyEffectiveLevels(ExtensionContext context) {

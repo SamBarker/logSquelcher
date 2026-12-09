@@ -55,6 +55,15 @@ class CapturingLoggerFactory implements ILoggerFactory {
         forward(delegate.getLogger(event.getLoggerName()), event);
     }
 
+    boolean wouldDrop(LoggingEvent event) {
+        return delegate != null && wouldDrop(delegate.getLogger(event.getLoggerName()), event);
+    }
+
+    static boolean wouldDrop(Logger real, LoggingEvent event) {
+        return !real.isEnabledForLevel(event.getLevel())
+                && !isEnabledWithMarker(real, event.getLevel(), EffectiveLogLevelMarker.INSTANCE);
+    }
+
     static ForwardResult forward(Logger real, LoggingEvent event) {
         if (real.isEnabledForLevel(event.getLevel())) {
             if (real instanceof LoggingEventAware lea) {

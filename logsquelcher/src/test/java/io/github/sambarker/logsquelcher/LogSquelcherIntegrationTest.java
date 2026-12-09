@@ -8,6 +8,7 @@ import io.github.sambarker.logsquelcher.fixture.AbstractTestLogger;
 import io.github.sambarker.logsquelcher.fixture.BeforeAllLoggingFixture;
 import io.github.sambarker.logsquelcher.fixture.ConcurrentAssertingFixture;
 import io.github.sambarker.logsquelcher.fixture.ConcurrentFailingFixture;
+import io.github.sambarker.logsquelcher.fixture.EffectiveLogLevelForcedDropFixture;
 import io.github.sambarker.logsquelcher.fixture.LoggingFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +99,30 @@ class LogSquelcherIntegrationTest {
         assertThat(appender.list)
                 .extracting(ILoggingEvent::getFormattedMessage)
                 .anyMatch(message -> message.contains(ConcurrentFailingFixture.CAVEAT_FRAGMENT));
+    }
+
+    @Test
+    void shouldReportForcedDropCaveatOnFailureWhenBackendRejectsMarker() {
+        // Given — the backend has no marker filter, so events @EffectiveLogLevel enabled
+        // below its level can be captured but not replayed
+        logbackContext().ifPresent(ctx -> ctx.getLogger(EffectiveLogLevelForcedDropFixture.class.getName())
+                .setLevel(ch.qos.logback.classic.Level.INFO));
+
+        // When
+        EngineTestKit.engine("junit-jupiter")
+                .selectors(selectMethod(EffectiveLogLevelForcedDropFixture.class, "failingTestWithForcedDebug"))
+                .execute()
+                .testEvents()
+                .assertStatistics(stats -> stats.started(1).failed(1));
+
+        // Then
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains("LOGSQUELCHER_EFFECTIVE_LOG_LEVEL")
+                        && message.contains("MarkerFilter"));
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .noneMatch(message -> message.contains(EffectiveLogLevelForcedDropFixture.FORCED_DEBUG));
     }
 
     @Test

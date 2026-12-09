@@ -33,7 +33,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
                 event.getKeyValuePairs(), null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
-            delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));
+            forwardRealtime(captured);
         }
     }
 
@@ -45,7 +45,17 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
                 System.currentTimeMillis(), Thread.currentThread().getName(), null, null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
-            delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));
+            forwardRealtime(captured);
+        }
+    }
+
+    private void forwardRealtime(LoggingEvent captured) {
+        if (delegate.isEmpty()) {
+            return;
+        }
+        if (CapturingLoggerFactory.forward(delegate.get(), captured)
+                == CapturingLoggerFactory.ForwardResult.DROPPED) {
+            LogSquelcherExtension.reportForcedDropOnce();
         }
     }
 
