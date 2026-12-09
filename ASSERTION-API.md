@@ -113,6 +113,10 @@ because log events from concurrent tests interleave and cannot be reliably attri
 to a single test. Set `-Dlogsquelcher.enableAssertionsOnInterleavedLogs=true` to opt in
 (you accept that assertions may see each other's events).
 
+This guard applies to assertions only. On failure, the replayed log dump is still emitted;
+because the time window cannot be attributed to a specific test, it is preceded by a
+`LOG CAPTURE` caveat header — see the README's realtime mode section.
+
 ## Replacing logcaptor
 
 | logcaptor | logsquelcher equivalent |
