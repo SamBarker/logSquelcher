@@ -35,7 +35,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         classStore.put(CLASS_START_NANOS_KEY, System.nanoTime());
 
         // Class-level @EffectiveLogLevel applies to everything in this class
-        List<CapturingLogger> modified = applyEffectiveLevels(context);
+        List<String> modified = applyEffectiveLevels(context);
         if (!modified.isEmpty()) {
             classStore.put(MODIFIED_LOGGERS_KEY, modified);
         }
@@ -58,7 +58,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         store(context).put(CAPTURED_LOGS_KEY, new CapturedLogs(testStartNanos));
 
         // Method-level @EffectiveLogLevel overrides class-level for this test
-        List<CapturingLogger> modified = applyEffectiveLevels(context);
+        List<String> modified = applyEffectiveLevels(context);
         if (!modified.isEmpty()) {
             store(context).put(MODIFIED_LOGGERS_KEY, modified);
         }
@@ -72,7 +72,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         // Restore class-level settings if they exist
         ExtensionContext.Store classStore = store(context.getParent().orElseThrow());
         @SuppressWarnings("unchecked")
-        List<CapturingLogger> classLoggers = (List<CapturingLogger>) classStore.get(MODIFIED_LOGGERS_KEY);
+        List<String> classLoggers = (List<String>) classStore.get(MODIFIED_LOGGERS_KEY);
         if (classLoggers != null) {
             // Re-apply class-level annotations that were overridden
             applyEffectiveLevels(context.getParent().orElseThrow());
@@ -149,8 +149,8 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         return context.getStore(NAMESPACE);
     }
 
-    private static List<CapturingLogger> applyEffectiveLevels(ExtensionContext context) {
-        List<CapturingLogger> modified = new ArrayList<>();
+    private static List<String> applyEffectiveLevels(ExtensionContext context) {
+        List<String> modified = new ArrayList<>();
 
         // Find all @EffectiveLogLevel annotations (handles both single and @EffectiveLevels container)
         EffectiveLogLevel[] annotations = context.getElement()
@@ -158,17 +158,15 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
                 .orElse(new EffectiveLogLevel[0]);
 
         for (EffectiveLogLevel annotation : annotations) {
-            Logger logger = resolveLogger(annotation);
-            if (logger instanceof CapturingLogger capturing) {
-                capturing.setEffectiveLevel(annotation.level());
-                modified.add(capturing);
-            }
+            String loggerName = resolveLoggerName(annotation);
+            EffectiveLevelOverrides.set(loggerName, annotation.level());
+            modified.add(loggerName);
         }
 
         return modified;
     }
 
-    private static Logger resolveLogger(EffectiveLogLevel annotation) {
+    private static String resolveLoggerName(EffectiveLogLevel annotation) {
         boolean hasClass = annotation.logger() != void.class;
         boolean hasName = !annotation.loggerName().isEmpty();
 
@@ -178,20 +176,20 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         }
 
         if (hasClass) {
-            return LoggerFactory.getLogger(annotation.logger());
+            return annotation.logger().getName();
         } else if (hasName) {
-            return LoggerFactory.getLogger(annotation.loggerName());
+            return annotation.loggerName();
         } else {
             // Neither specified - set level on ROOT logger (affects all loggers by default)
-            return LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+            return Logger.ROOT_LOGGER_NAME;
         }
     }
 
     private static void clearModifiedLoggers(ExtensionContext.Store contextStore) {
         @SuppressWarnings("unchecked")
-        List<CapturingLogger> modified = (List<CapturingLogger>) contextStore.get(MODIFIED_LOGGERS_KEY);
+        List<String> modified = (List<String>) contextStore.get(MODIFIED_LOGGERS_KEY);
         if (modified != null) {
-            modified.forEach(CapturingLogger::clearEffectiveLevel);
+            modified.forEach(name -> EffectiveLevelOverrides.restore(name, null));
         }
     }
 }

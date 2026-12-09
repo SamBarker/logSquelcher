@@ -13,23 +13,10 @@ import java.util.function.Predicate;
 class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
-    private volatile Level effectiveLevel;
 
     CapturingLogger(String name, Logger realLogger) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
-    }
-
-    void setEffectiveLevel(Level level) {
-        this.effectiveLevel = level;
-    }
-
-    void clearEffectiveLevel() {
-        this.effectiveLevel = null;
-    }
-
-    Level getEffectiveLevel() {
-        return this.effectiveLevel;
     }
 
     @Override
@@ -76,17 +63,18 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     }
 
     private Level resolveEffectiveLevel() {
-        if (effectiveLevel != null) {
-            return effectiveLevel;
+        if (EffectiveLevelOverrides.isEmpty()) {
+            return null;
         }
-        // Check if ROOT logger has an effective level set
-        if (!org.slf4j.Logger.ROOT_LOGGER_NAME.equals(name)) {
-            Logger rootLogger = org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-            if (rootLogger instanceof CapturingLogger root && root.effectiveLevel != null) {
-                return root.effectiveLevel;
-            }
+        Level own = EffectiveLevelOverrides.get(name);
+        if (own != null) {
+            return own;
         }
-        return null;
+        // Fall back to the ROOT logger's override
+        if (Logger.ROOT_LOGGER_NAME.equals(name)) {
+            return null;
+        }
+        return EffectiveLevelOverrides.get(Logger.ROOT_LOGGER_NAME);
     }
 
     @Override
