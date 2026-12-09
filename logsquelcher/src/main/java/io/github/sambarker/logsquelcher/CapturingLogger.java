@@ -21,6 +21,11 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     @Override
     public void log(LoggingEvent event) {
+        // isEnabledForLevel dispatches to the override-aware isXxxEnabled(), so directly
+        // driven LoggingEventAware calls respect the same gate as the fluent path
+        if (!isEnabledForLevel(event.getLevel())) {
+            return;
+        }
         var captured = new LogSquelcherLoggingEvent(
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
