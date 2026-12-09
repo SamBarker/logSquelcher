@@ -12,8 +12,10 @@ import org.slf4j.helpers.MessageFormatter;
 import org.slf4j.spi.LocationAwareLogger;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.LoggingEventBuilder;
+import org.slf4j.spi.MDCAdapter;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -30,10 +32,16 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     private final ILoggerFactory delegate;
+    private final MDCAdapter delegateMdcAdapter;
     private final ConcurrentMap<String, CapturingLogger> loggers = new ConcurrentHashMap<>();
 
     CapturingLoggerFactory(ILoggerFactory delegate) {
+        this(delegate, null);
+    }
+
+    CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter delegateMdcAdapter) {
         this.delegate = delegate;
+        this.delegateMdcAdapter = delegateMdcAdapter;
     }
 
     ILoggerFactory getDelegate() {
@@ -44,7 +52,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
     public Logger getLogger(String name) {
         return loggers.computeIfAbsent(name, n -> {
             Logger real = delegate != null ? delegate.getLogger(n) : null;
-            return new CapturingLogger(n, real);
+            return new CapturingLogger(n, real, delegateMdcAdapter);
         });
     }
 
@@ -52,7 +60,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
         if (delegate == null) {
             return;
         }
-        forward(delegate.getLogger(event.getLoggerName()), event);
+        forward(delegate.getLogger(event.getLoggerName()), event, delegateMdcAdapter);
     }
 
     boolean wouldDrop(LoggingEvent event) {
@@ -65,6 +73,10 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     static ForwardResult forward(Logger real, LoggingEvent event) {
+        return forward(real, event, null);
+    }
+
+    static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter delegateMdcAdapter) {
         if (real.isEnabledForLevel(event.getLevel())) {
             if (real instanceof LoggingEventAware lea) {
                 lea.log(event);
@@ -101,7 +113,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
         if (real instanceof LoggingEventAware lea) {
             lea.log(forcedWithMarker(event));
         } else {
-            emitForcedViaLevelCall(real, event);
+            emitForcedViaLevelCall(real, event, delegateMdcAdapter);
         }
         return ForwardResult.FORCED;
     }
@@ -126,8 +138,34 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     /**
-     * Key-value pairs cannot ride this path: the marker-carrying entry points take no
-     * key-value pairs.
+     * Delivers key-value pairs on the forced non-{@code LoggingEventAware} path the way the
+     * backend's own fluent builder would: through the delegate's MDC, restored around the call.
+     */
+    private static void emitForcedViaLevelCall(Logger real, LoggingEvent event,
+            MDCAdapter delegateMdcAdapter) {
+        List<KeyValuePair> keyValuePairs = event.getKeyValuePairs();
+        if (keyValuePairs == null || keyValuePairs.isEmpty() || delegateMdcAdapter == null) {
+            emitForcedViaLevelCall(real, event);
+            return;
+        }
+        Map<String, String> snapshot = delegateMdcAdapter.getCopyOfContextMap();
+        try {
+            for (KeyValuePair kvp : keyValuePairs) {
+                delegateMdcAdapter.put(kvp.key, String.valueOf(kvp.value));
+            }
+            emitForcedViaLevelCall(real, event);
+        } finally {
+            if (snapshot != null) {
+                delegateMdcAdapter.setContextMap(snapshot);
+            } else {
+                delegateMdcAdapter.clear();
+            }
+        }
+    }
+
+    /**
+     * The marker-carrying entry points take no key-value pairs; they ride the MDC wrap above
+     * when possible or are dropped here.
      */
     private static void emitForcedViaLevelCall(Logger real, LoggingEvent event) {
         Marker marker = EffectiveLogLevelMarker.INSTANCE;

@@ -10,10 +10,15 @@ import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.MessageFormatter;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.LoggingEventBuilder;
+import org.slf4j.spi.MDCAdapter;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -237,6 +242,42 @@ class CapturingLoggerFactoryTest {
         });
     }
 
+    @Test
+    void shouldRestoreDelegateMdcAfterForcedReplayWithKeyValuePairs() {
+        // Given — a marker-aware non-LocationAware backend fed by the delegate's MDC adapter,
+        // carrying some context of its own
+        RecordingMdcAdapter delegateMdc = new RecordingMdcAdapter();
+        delegateMdc.put("runtime", "kept-by-restore");
+        List<NormalizedCall> calls = new ArrayList<>();
+        List<Map<String, String>> contextAtCall = new ArrayList<>();
+        ILoggerFactory delegate = name -> new RecordingNonAwareBackend(name, calls) {
+            @Override
+            protected void handleNormalizedLoggingCall(Level level, Marker marker,
+                    String messagePattern, Object[] arguments, Throwable throwable) {
+                contextAtCall.add(delegateMdc.getCopyOfContextMap());
+                super.handleNormalizedLoggingCall(level, marker, messagePattern, arguments, throwable);
+            }
+        };
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, delegateMdc);
+        LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
+                "forced with kv", null, null, System.currentTimeMillis(), "main",
+                List.of(new KeyValuePair("requestId", "abc-123")), null);
+
+        // When
+        factory.replay(event);
+
+        // Then
+        assertThat(calls).singleElement()
+                .satisfies(call -> assertThat(call.marker.getName()).isEqualTo(EffectiveLogLevel.MARKER_NAME));
+        assertThat(contextAtCall).singleElement()
+                .satisfies(context -> assertThat(context)
+                        .containsEntry("requestId", "abc-123")
+                        .containsEntry("runtime", "kept-by-restore"));
+        assertThat(delegateMdc.getCopyOfContextMap())
+                .doesNotContainKey("requestId")
+                .containsEntry("runtime", "kept-by-restore");
+    }
+
     // --- test doubles ---
 
     private static class StubBackendLogger extends AbstractTestLogger implements LoggingEventAware {
@@ -294,6 +335,49 @@ class CapturingLoggerFactoryTest {
                 String messagePattern, Object[] arguments, Throwable throwable) {
             var formatted = MessageFormatter.arrayFormat(messagePattern, arguments).getMessage();
             calls.add(new NormalizedCall(level, marker, formatted, throwable));
+        }
+    }
+
+    private static class RecordingMdcAdapter implements MDCAdapter {
+        private final Map<String, String> context = new HashMap<>();
+
+        @Override public void put(String key, String val) {
+            context.put(key, val);
+        }
+
+        @Override public String get(String key) {
+            return context.get(key);
+        }
+
+        @Override public void remove(String key) {
+            context.remove(key);
+        }
+
+        @Override public void clear() {
+            context.clear();
+        }
+
+        @Override public Map<String, String> getCopyOfContextMap() {
+            return new HashMap<>(context);
+        }
+
+        @Override public void setContextMap(Map<String, String> contextMap) {
+            context.clear();
+            context.putAll(contextMap);
+        }
+
+        @Override public void pushByKey(String key, String value) {
+        }
+
+        @Override public String popByKey(String key) {
+            return null;
+        }
+
+        @Override public Deque<String> getCopyOfDequeByKey(String key) {
+            return new ArrayDeque<>();
+        }
+
+        @Override public void clearDequeByKey(String key) {
         }
     }
 

@@ -6,6 +6,7 @@ import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
+import org.slf4j.spi.MDCAdapter;
 
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -13,10 +14,16 @@ import java.util.function.Predicate;
 class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
+    private final MDCAdapter delegateMdcAdapter;
 
     CapturingLogger(String name, Logger realLogger) {
+        this(name, realLogger, null);
+    }
+
+    CapturingLogger(String name, Logger realLogger, MDCAdapter delegateMdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
+        this.delegateMdcAdapter = delegateMdcAdapter;
     }
 
     @Override
@@ -53,7 +60,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (delegate.isEmpty()) {
             return;
         }
-        if (CapturingLoggerFactory.forward(delegate.get(), captured)
+        if (CapturingLoggerFactory.forward(delegate.get(), captured, delegateMdcAdapter)
                 == CapturingLoggerFactory.ForwardResult.DROPPED) {
             LogSquelcherExtension.reportForcedDropOnce();
         }
