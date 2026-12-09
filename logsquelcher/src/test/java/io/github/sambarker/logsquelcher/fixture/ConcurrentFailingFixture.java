@@ -9,20 +9,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Fixture for testing that replay is suppressed in concurrent execution mode.
- * Not named *Test so Surefire does not discover it directly.
+ * Fixture for testing that a failing test in concurrent execution mode has its logs
+ * replayed behind a caveat header. Not named *Test so Surefire does not discover it directly.
  */
 @ExtendWith(LogSquelcherExtension.class)
 @Execution(ExecutionMode.CONCURRENT)
 public class ConcurrentFailingFixture {
 
-    public static final String SUPPRESSED_MESSAGE = "this message should not be replayed in concurrent mode";
+    public static final String FAILURE_MESSAGE = "live log from a failing test in concurrent mode";
+
+    public static final String CAVEAT_FRAGMENT = "may include output from other concurrently running tests";
 
     private static final Logger LOG = LoggerFactory.getLogger(ConcurrentFailingFixture.class);
 
     @Test
     public void failingTestInConcurrentMode() {
-        LOG.warn(SUPPRESSED_MESSAGE);
+        LOG.warn(FAILURE_MESSAGE);
         throw new AssertionError("deliberate failure");
     }
 }

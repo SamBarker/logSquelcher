@@ -161,9 +161,21 @@ realtime mode:
 ```
 
 In realtime mode all events are forwarded to the backend as they arrive. Replay on failure is
-skipped because the events were already written. Realtime mode is automatically enabled for
-test classes annotated `@Execution(ExecutionMode.CONCURRENT)` because the time-window approach
-cannot reliably isolate one test's events from another's in that context.
+skipped because the events were already written.
+
+By default — and for every test class, whether or not it uses
+`@Execution(ExecutionMode.CONCURRENT)` — failing tests replay the logs captured since the class
+started (`@BeforeAll` output) and since the failing test began, subject to the backend's
+configured level. In concurrent classes the replayed output cannot be attributed to a specific
+test: the capture window covers all threads, so it may include events from concurrent tests.
+Such output is preceded by a `LOG CAPTURE` WARN header saying so, with guidance for isolated
+debugging (run the class sequentially, or enable realtime mode).
+
+Realtime mode is not enabled automatically for concurrent classes. To see a concurrent class's
+logs live, set `-Dlogsquelcher.realtimelogging=true` explicitly. Note that `CapturedLogs`
+injection remains unavailable in concurrent classes unless
+`-Dlogsquelcher.enableAssertionsOnInterleavedLogs=true` is set; see
+[ASSERTION-API.md](ASSERTION-API.md#concurrent-execution).
 
 ## IntelliJ IDEA
 

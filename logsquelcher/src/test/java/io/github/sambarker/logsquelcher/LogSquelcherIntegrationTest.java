@@ -85,7 +85,7 @@ class LogSquelcherIntegrationTest {
     }
 
     @Test
-    void replayIsSuppressedInConcurrentExecutionMode() {
+    void failingConcurrentTestReplaysLogsWithCaveatHeader() {
         EngineTestKit.engine("junit-jupiter")
                 .selectors(selectClass(ConcurrentFailingFixture.class))
                 .execute()
@@ -94,7 +94,23 @@ class LogSquelcherIntegrationTest {
 
         assertThat(appender.list)
                 .extracting(ILoggingEvent::getFormattedMessage)
-                .noneMatch(message -> message.contains(ConcurrentFailingFixture.SUPPRESSED_MESSAGE));
+                .anyMatch(message -> message.contains(ConcurrentFailingFixture.FAILURE_MESSAGE));
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains(ConcurrentFailingFixture.CAVEAT_FRAGMENT));
+    }
+
+    @Test
+    void failingSequentialTestReplaysLogsWithoutCaveatHeader() {
+        EngineTestKit.engine("junit-jupiter")
+                .selectors(selectClass(LoggingFixture.class))
+                .execute()
+                .testEvents()
+                .assertStatistics(stats -> stats.started(2).failed(1));
+
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .noneMatch(message -> message.contains(ConcurrentFailingFixture.CAVEAT_FRAGMENT));
     }
 
     @Test
