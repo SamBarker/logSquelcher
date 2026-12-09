@@ -27,7 +27,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
     private static final String CLASS_START_NANOS_KEY = "classStartNanos";
     private static final String BEFORE_ALL_SNAPSHOT_KEY = "beforeAllSnapshot";
     private static final String CAVEAT_LOGGER_NAME = "logsquelcher";
-    private static final String MODIFIED_LOGGERS_KEY = "modifiedLoggers";
+    private static final String APPLIED_OVERRIDES_KEY = "appliedOverrides";
 
     @Override
     public void beforeAll(ExtensionContext context) {
@@ -35,16 +35,16 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         classStore.put(CLASS_START_NANOS_KEY, System.nanoTime());
 
         // Class-level @EffectiveLogLevel applies to everything in this class
-        List<String> modified = applyEffectiveLevels(context);
-        if (!modified.isEmpty()) {
-            classStore.put(MODIFIED_LOGGERS_KEY, modified);
+        List<AppliedOverride> applied = applyEffectiveLevels(context);
+        if (!applied.isEmpty()) {
+            classStore.put(APPLIED_OVERRIDES_KEY, applied);
         }
     }
 
     @Override
     public void afterAll(ExtensionContext context) {
-        // Clear class-level effective log levels
-        clearModifiedLoggers(store(context));
+        // Restore class-level effective log levels
+        restoreAppliedOverrides(store(context));
     }
 
     @Override
@@ -58,25 +58,16 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         store(context).put(CAPTURED_LOGS_KEY, new CapturedLogs(testStartNanos));
 
         // Method-level @EffectiveLogLevel overrides class-level for this test
-        List<String> modified = applyEffectiveLevels(context);
-        if (!modified.isEmpty()) {
-            store(context).put(MODIFIED_LOGGERS_KEY, modified);
+        List<AppliedOverride> applied = applyEffectiveLevels(context);
+        if (!applied.isEmpty()) {
+            store(context).put(APPLIED_OVERRIDES_KEY, applied);
         }
     }
 
     @Override
     public void afterEach(ExtensionContext context) {
-        // Clear method-level effective log levels and restore class-level if present
-        clearModifiedLoggers(store(context));
-
-        // Restore class-level settings if they exist
-        ExtensionContext.Store classStore = store(context.getParent().orElseThrow());
-        @SuppressWarnings("unchecked")
-        List<String> classLoggers = (List<String>) classStore.get(MODIFIED_LOGGERS_KEY);
-        if (classLoggers != null) {
-            // Re-apply class-level annotations that were overridden
-            applyEffectiveLevels(context.getParent().orElseThrow());
-        }
+        // Restore the overrides that were in force before this test's method-level annotations
+        restoreAppliedOverrides(store(context));
     }
 
     @Override
@@ -149,21 +140,26 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         return context.getStore(NAMESPACE);
     }
 
-    private static List<String> applyEffectiveLevels(ExtensionContext context) {
-        List<String> modified = new ArrayList<>();
-
+    private static List<AppliedOverride> applyEffectiveLevels(ExtensionContext context) {
         // Find all @EffectiveLogLevel annotations (handles both single and @EffectiveLevels container)
         EffectiveLogLevel[] annotations = context.getElement()
                 .map(element -> element.getAnnotationsByType(EffectiveLogLevel.class))
                 .orElse(new EffectiveLogLevel[0]);
 
+        // Resolve every annotation before applying any, so an invalid one cannot leave
+        // earlier overrides from the same element in place
+        List<String> loggerNames = new ArrayList<>(annotations.length);
         for (EffectiveLogLevel annotation : annotations) {
-            String loggerName = resolveLoggerName(annotation);
-            EffectiveLevelOverrides.set(loggerName, annotation.level());
-            modified.add(loggerName);
+            loggerNames.add(resolveLoggerName(annotation));
         }
 
-        return modified;
+        List<AppliedOverride> applied = new ArrayList<>(annotations.length);
+        for (int i = 0; i < annotations.length; i++) {
+            String loggerName = loggerNames.get(i);
+            applied.add(new AppliedOverride(loggerName,
+                    EffectiveLevelOverrides.set(loggerName, annotations[i].level())));
+        }
+        return applied;
     }
 
     private static String resolveLoggerName(EffectiveLogLevel annotation) {
@@ -185,11 +181,20 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
         }
     }
 
-    private static void clearModifiedLoggers(ExtensionContext.Store contextStore) {
+    private static void restoreAppliedOverrides(ExtensionContext.Store contextStore) {
+        // remove() only looks in this context's store; get() would fall back to an enclosing
+        // scope's overrides and restore them too early
         @SuppressWarnings("unchecked")
-        List<String> modified = (List<String>) contextStore.get(MODIFIED_LOGGERS_KEY);
-        if (modified != null) {
-            modified.forEach(name -> EffectiveLevelOverrides.restore(name, null));
+        List<AppliedOverride> applied = (List<AppliedOverride>) contextStore.remove(APPLIED_OVERRIDES_KEY);
+        if (applied != null) {
+            // Reverse order so repeated overrides of the same logger unwind correctly
+            for (int i = applied.size() - 1; i >= 0; i--) {
+                AppliedOverride override = applied.get(i);
+                EffectiveLevelOverrides.restore(override.loggerName(), override.previousLevel());
+            }
         }
+    }
+
+    private record AppliedOverride(String loggerName, Level previousLevel) {
     }
 }
