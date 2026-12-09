@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pins the backend root logger to INFO and accepts events carrying the
+  LOGSQUELCHER_EFFECTIVE_LOG_LEVEL marker, so events enabled only by @EffectiveLogLevel
+  (below the backend's own level) can be replayed into the output. The pattern prints
+  %marker so the replayed DEBUG line proves it was forced through with the marker rather
+  than passing the backend's level on its own.
+-->
+<configuration>
+    <turboFilter class="ch.qos.logback.classic.turbo.MarkerFilter">
+        <Marker>LOGSQUELCHER_EFFECTIVE_LOG_LEVEL</Marker>
+        <OnMatch>ACCEPT</OnMatch>
+    </turboFilter>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level [%marker] %logger -- %msg%n</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

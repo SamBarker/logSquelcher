@@ -153,7 +153,7 @@ class LogSquelcherIntegrationTest {
         var factory = new CapturingLoggerFactory(nonAwareDelegate);
         factory.replay(new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo",
                 "hello {}", new Object[]{"world"}, null,
-                System.currentTimeMillis(), "main", null));
+                System.currentTimeMillis(), "main", null, null));
 
         assertThat(capturedLevel.get()).isEqualTo(Level.WARN);
         assertThat(capturedMsg.get()).isEqualTo("hello world");

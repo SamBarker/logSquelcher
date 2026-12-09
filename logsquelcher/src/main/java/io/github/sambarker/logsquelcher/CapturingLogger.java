@@ -30,7 +30,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
                 event.getThreadName() != null ? event.getThreadName() : Thread.currentThread().getName(),
-                event.getKeyValuePairs());
+                event.getKeyValuePairs(), null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));
@@ -42,7 +42,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
             String messagePattern, Object[] arguments, Throwable throwable) {
         var captured = new LogSquelcherLoggingEvent(
                 level, name, messagePattern, arguments, throwable,
-                System.currentTimeMillis(), Thread.currentThread().getName(), null);
+                System.currentTimeMillis(), Thread.currentThread().getName(), null, null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));

@@ -127,7 +127,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
                 + " sequentially (drop @Execution(CONCURRENT)) or set -Dlogsquelcher.realtimelogging=true to"
                 + " stream logs live.";
         return new LogSquelcherLoggingEvent(Level.WARN, CAVEAT_LOGGER_NAME, message, null, null,
-                System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null);
+                System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null, null);
     }
 
     private static void replay(LoggingEvent event) {

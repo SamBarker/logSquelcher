@@ -113,7 +113,7 @@ class CapturingLoggerTest {
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null));
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();
@@ -127,7 +127,7 @@ class CapturingLoggerTest {
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null));
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
@@ -146,7 +146,7 @@ class CapturingLoggerTest {
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null));
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();

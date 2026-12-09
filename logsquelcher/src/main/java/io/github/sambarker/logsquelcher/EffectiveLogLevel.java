@@ -85,6 +85,20 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @ExtendWith(LogSquelcherExtension.class)
 public @interface EffectiveLogLevel {
+
+    /**
+     * Name of the SLF4J marker carried by events that logsquelcher replays on behalf of this
+     * annotation when the backend's own logger level would reject them.
+     * <p>
+     * A backend only emits such events if its configuration accepts this marker with an
+     * <em>ACCEPT</em> decision — for log4j2 add
+     * {@code <MarkerFilter marker="LOGSQUELCHER_EFFECTIVE_LOG_LEVEL" onMatch="ACCEPT"
+     * onMismatch="NEUTRAL"/>} as a direct child of {@code <Configuration>}; for logback add a
+     * turbo {@code MarkerFilter} with {@code <OnMatch>ACCEPT</OnMatch>}. Without such a filter
+     * those events are dropped on replay.
+     */
+    String MARKER_NAME = "LOGSQUELCHER_EFFECTIVE_LOG_LEVEL";
+
     /**
      * The logger class to configure. Mutually exclusive with {@link #loggerName()}.
      * <p>
