@@ -88,6 +88,11 @@ public @interface EffectiveLogLevel {
     /**
      * The logger class to configure. Mutually exclusive with {@link #loggerName()}.
      * <p>
+     * The level applies to this named logger and to its descendants, following the
+     * usual logger-name hierarchy: an override on {@code com.example} covers
+     * {@code com.example.Foo} (but not {@code com.exampleother.Foo}), and the most
+     * specific annotation wins.
+     * <p>
      * If neither {@code logger} nor {@code loggerName} is specified, the level is set on the
      * ROOT logger, which typically affects all loggers in the system.
      */
@@ -95,6 +100,11 @@ public @interface EffectiveLogLevel {
 
     /**
      * The logger name to configure. Mutually exclusive with {@link #logger()}.
+     * <p>
+     * The level applies to this named logger and to its descendants, following the usual
+     * logger-name hierarchy: an override on {@code com.example} covers
+     * {@code com.example.Foo} (but not {@code com.exampleother.Foo}), and the most
+     * specific annotation wins.
      * <p>
      * If neither {@code logger} nor {@code loggerName} is specified, the level is set on the
      * ROOT logger, which typically affects all loggers in the system.

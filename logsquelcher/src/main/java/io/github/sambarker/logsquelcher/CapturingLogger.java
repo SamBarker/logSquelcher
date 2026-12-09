@@ -70,11 +70,20 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (own != null) {
             return own;
         }
-        // Fall back to the ROOT logger's override
-        if (Logger.ROOT_LOGGER_NAME.equals(name)) {
-            return null;
+        // Nearest annotated ancestor wins: a.b.C -> a.b -> a, then ROOT. Segments split on
+        // '.' only, so $-delimited inner-class name segments are not treated as hierarchy.
+        for (String ancestor = parentName(name); ancestor != null; ancestor = parentName(ancestor)) {
+            Level level = EffectiveLevelOverrides.get(ancestor);
+            if (level != null) {
+                return level;
+            }
         }
         return EffectiveLevelOverrides.get(Logger.ROOT_LOGGER_NAME);
+    }
+
+    private static String parentName(String name) {
+        int lastDot = name.lastIndexOf('.');
+        return lastDot > 0 ? name.substring(0, lastDot) : null;
     }
 
     @Override
