@@ -43,10 +43,13 @@ public class LogSquelcherSLF4JProvider implements SLF4JServiceProvider {
     public void initialize() {
         List<SLF4JServiceProvider> providers = new ArrayList<>();
         ServiceLoader.load(SLF4JServiceProvider.class).forEach(providers::add);
-        loggerFactory = new CapturingLoggerFactory(selectDelegate(providers));
+        SLF4JServiceProvider delegateProvider = selectDelegateProvider(providers);
+        loggerFactory = new CapturingLoggerFactory(
+                delegateProvider != null ? delegateProvider.getLoggerFactory() : null,
+                delegateProvider != null ? delegateProvider.getMDCAdapter() : null);
     }
 
-    ILoggerFactory selectDelegate(Iterable<SLF4JServiceProvider> providers) {
+    private SLF4JServiceProvider selectDelegateProvider(Iterable<SLF4JServiceProvider> providers) {
         SLF4JServiceProvider fallback = null;
         for (SLF4JServiceProvider provider : providers) {
             if (provider instanceof LogSquelcherSLF4JProvider) {
@@ -57,12 +60,17 @@ public class LogSquelcherSLF4JProvider implements SLF4JServiceProvider {
                 continue;
             }
             provider.initialize();
-            return provider.getLoggerFactory();
+            return provider;
         }
         if (fallback != null) {
             fallback.initialize();
-            return fallback.getLoggerFactory();
+            return fallback;
         }
         return null;
+    }
+
+    ILoggerFactory selectDelegate(Iterable<SLF4JServiceProvider> providers) {
+        SLF4JServiceProvider selected = selectDelegateProvider(providers);
+        return selected != null ? selected.getLoggerFactory() : null;
     }
 }

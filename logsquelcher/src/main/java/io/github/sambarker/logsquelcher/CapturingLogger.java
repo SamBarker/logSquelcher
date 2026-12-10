@@ -6,28 +6,41 @@ import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
+import org.slf4j.spi.MDCAdapter;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
+    private final MDCAdapter delegateMdcAdapter;
 
     CapturingLogger(String name, Logger realLogger) {
+        this(name, realLogger, null);
+    }
+
+    CapturingLogger(String name, Logger realLogger, MDCAdapter delegateMdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
+        this.delegateMdcAdapter = delegateMdcAdapter;
     }
 
     @Override
     public void log(LoggingEvent event) {
+        // isEnabledForLevel dispatches to the override-aware isXxxEnabled(), so directly
+        // driven LoggingEventAware calls respect the same gate as the fluent path
+        if (!isEnabledForLevel(event.getLevel())) {
+            return;
+        }
         var captured = new LogSquelcherLoggingEvent(
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
                 event.getThreadName() != null ? event.getThreadName() : Thread.currentThread().getName(),
-                event.getKeyValuePairs());
+                event.getKeyValuePairs(), null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
-            delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));
+            forwardRealtime(captured);
         }
     }
 
@@ -36,10 +49,20 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
             String messagePattern, Object[] arguments, Throwable throwable) {
         var captured = new LogSquelcherLoggingEvent(
                 level, name, messagePattern, arguments, throwable,
-                System.currentTimeMillis(), Thread.currentThread().getName(), null);
+                System.currentTimeMillis(), Thread.currentThread().getName(), null, null);
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
-            delegate.ifPresent(d -> CapturingLoggerFactory.forward(d, captured));
+            forwardRealtime(captured);
+        }
+    }
+
+    private void forwardRealtime(LoggingEvent captured) {
+        if (delegate.isEmpty()) {
+            return;
+        }
+        if (CapturingLoggerFactory.forward(delegate.get(), captured, delegateMdcAdapter)
+                == CapturingLoggerFactory.ForwardResult.DROPPED) {
+            LogSquelcherExtension.reportForcedDropOnce();
         }
     }
 
@@ -48,14 +71,85 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         return CapturingLogger.class.getName();
     }
 
-    @Override public boolean isTraceEnabled() { return delegate.map(Logger::isTraceEnabled).orElse(true); }
-    @Override public boolean isTraceEnabled(Marker marker) { return delegate.map(d -> d.isTraceEnabled(marker)).orElse(true); }
-    @Override public boolean isDebugEnabled() { return delegate.map(Logger::isDebugEnabled).orElse(true); }
-    @Override public boolean isDebugEnabled(Marker marker) { return delegate.map(d -> d.isDebugEnabled(marker)).orElse(true); }
-    @Override public boolean isInfoEnabled() { return delegate.map(Logger::isInfoEnabled).orElse(true); }
-    @Override public boolean isInfoEnabled(Marker marker) { return delegate.map(d -> d.isInfoEnabled(marker)).orElse(true); }
-    @Override public boolean isWarnEnabled() { return delegate.map(Logger::isWarnEnabled).orElse(true); }
-    @Override public boolean isWarnEnabled(Marker marker) { return delegate.map(d -> d.isWarnEnabled(marker)).orElse(true); }
-    @Override public boolean isErrorEnabled() { return delegate.map(Logger::isErrorEnabled).orElse(true); }
-    @Override public boolean isErrorEnabled(Marker marker) { return delegate.map(d -> d.isErrorEnabled(marker)).orElse(true); }
+    @Override
+    public boolean isTraceEnabled() {
+        return isLevelEnabled(Level.TRACE, Logger::isTraceEnabled);
+    }
+
+    private boolean isLevelEnabled(Level level, Predicate<Logger> delegateCheck) {
+        Level effective = resolveEffectiveLevel();
+        if (effective != null) {
+            return level.toInt() >= effective.toInt();
+        }
+        return delegate.map(delegateCheck::test).orElse(true);
+    }
+
+    private Level resolveEffectiveLevel() {
+        if (EffectiveLevelOverrides.isEmpty()) {
+            return null;
+        }
+        Level own = EffectiveLevelOverrides.get(name);
+        if (own != null) {
+            return own;
+        }
+        // Nearest annotated ancestor wins: a.b.C -> a.b -> a, then ROOT. Segments split on
+        // '.' only, so $-delimited inner-class name segments are not treated as hierarchy.
+        for (String ancestor = parentName(name); ancestor != null; ancestor = parentName(ancestor)) {
+            Level level = EffectiveLevelOverrides.get(ancestor);
+            if (level != null) {
+                return level;
+            }
+        }
+        return EffectiveLevelOverrides.get(Logger.ROOT_LOGGER_NAME);
+    }
+
+    private static String parentName(String name) {
+        int lastDot = name.lastIndexOf('.');
+        return lastDot > 0 ? name.substring(0, lastDot) : null;
+    }
+
+    @Override
+    public boolean isTraceEnabled(Marker marker) {
+        return isLevelEnabled(Level.TRACE, l -> l.isTraceEnabled(marker));
+    }
+
+    @Override
+    public boolean isDebugEnabled() {
+        return isLevelEnabled(Level.DEBUG, Logger::isDebugEnabled);
+    }
+
+    @Override
+    public boolean isDebugEnabled(Marker marker) {
+        return isLevelEnabled(Level.DEBUG, l -> l.isDebugEnabled(marker));
+    }
+
+    @Override
+    public boolean isInfoEnabled() {
+        return isLevelEnabled(Level.INFO, Logger::isInfoEnabled);
+    }
+
+    @Override
+    public boolean isInfoEnabled(Marker marker) {
+        return isLevelEnabled(Level.INFO, l -> l.isInfoEnabled(marker));
+    }
+
+    @Override
+    public boolean isWarnEnabled() {
+        return isLevelEnabled(Level.WARN, Logger::isWarnEnabled);
+    }
+
+    @Override
+    public boolean isWarnEnabled(Marker marker) {
+        return isLevelEnabled(Level.WARN, l -> l.isWarnEnabled(marker));
+    }
+
+    @Override
+    public boolean isErrorEnabled() {
+        return isLevelEnabled(Level.ERROR, Logger::isErrorEnabled);
+    }
+
+    @Override
+    public boolean isErrorEnabled(Marker marker) {
+        return isLevelEnabled(Level.ERROR, l -> l.isErrorEnabled(marker));
+    }
 }

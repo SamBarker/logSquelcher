@@ -3,16 +3,38 @@ package io.github.sambarker.logsquelcher;
 import org.junit.jupiter.api.Test;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.IMarkerFactory;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MarkerFactory;
 import org.slf4j.helpers.NOPLoggerFactory;
 import org.slf4j.simple.SimpleServiceProvider;
 import org.slf4j.spi.MDCAdapter;
 import org.slf4j.spi.SLF4JServiceProvider;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LogSquelcherSLF4JProviderTest {
+
+    @Test
+    void shouldBindMarkerFactoryToLogSquelcherProvider() throws ReflectiveOperationException {
+        // Given
+        // Touching MarkerFactory while SLF4J is still initializing would bind it, for the whole
+        // JVM, to SLF4J's temporary substitute provider instead of logsquelcher's.
+        // LoggerFactory.getProvider() is package-private.
+        LoggerFactory.getILoggerFactory();
+        Method getProvider = LoggerFactory.class.getDeclaredMethod("getProvider");
+        getProvider.setAccessible(true);
+        var bound = (SLF4JServiceProvider) getProvider.invoke(null);
+
+        // When
+        IMarkerFactory markerFactory = MarkerFactory.getIMarkerFactory();
+
+        // Then
+        assertThat(bound).isInstanceOf(LogSquelcherSLF4JProvider.class);
+        assertThat(markerFactory).isSameAs(bound.getMarkerFactory());
+    }
 
     @Test
     void selectDelegateReturnsRealBackendOverSimple() {
