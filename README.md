@@ -40,7 +40,7 @@ normal console output. On success the events are silently discarded.
 <dependency>
     <groupId>io.github.sambarker</groupId>
     <artifactId>logsquelcher</artifactId>
-    <version>0.2.2</version>
+    <version>0.3.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -62,7 +62,7 @@ extension out of individual module POMs. Only modules that use the assertion API
         <dependency>
             <groupId>io.github.sambarker</groupId>
             <artifactId>logsquelcher</artifactId>
-            <version>0.2.2</version>
+            <version>0.3.0</version>
         </dependency>
     </dependencies>
     <configuration>
