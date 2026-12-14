@@ -3,7 +3,6 @@ package io.github.sambarker.logsquelcher;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.IMarkerFactory;
 import org.slf4j.helpers.BasicMarkerFactory;
-import org.slf4j.helpers.NOPMDCAdapter;
 import org.slf4j.spi.MDCAdapter;
 import org.slf4j.spi.SLF4JServiceProvider;
 
@@ -17,7 +16,9 @@ public class LogSquelcherSLF4JProvider implements SLF4JServiceProvider {
 
     private CapturingLoggerFactory loggerFactory;
     private final IMarkerFactory markerFactory = new BasicMarkerFactory();
-    private final MDCAdapter mdcAdapter = new NOPMDCAdapter();
+    // Returned from construction: SLF4J binds this instance before initialize() runs, so the
+    // delegate (or local fallback) is wired in once the backend has been selected.
+    private final DelegatingMDCAdapter mdcAdapter = new DelegatingMDCAdapter();
 
     @Override
     public ILoggerFactory getLoggerFactory() {
@@ -44,9 +45,10 @@ public class LogSquelcherSLF4JProvider implements SLF4JServiceProvider {
         List<SLF4JServiceProvider> providers = new ArrayList<>();
         ServiceLoader.load(SLF4JServiceProvider.class).forEach(providers::add);
         SLF4JServiceProvider delegateProvider = selectDelegateProvider(providers);
+        mdcAdapter.bind(delegateProvider != null ? delegateProvider.getMDCAdapter() : null);
         loggerFactory = new CapturingLoggerFactory(
                 delegateProvider != null ? delegateProvider.getLoggerFactory() : null,
-                delegateProvider != null ? delegateProvider.getMDCAdapter() : null);
+                mdcAdapter);
     }
 
     private SLF4JServiceProvider selectDelegateProvider(Iterable<SLF4JServiceProvider> providers) {

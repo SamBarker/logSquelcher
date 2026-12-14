@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.spi.LoggingEventAware;
@@ -71,6 +72,20 @@ class RealtimeLoggingTest {
                 .singleElement()
                 .extracting(e -> e.loggingEvent().getMessage())
                 .isEqualTo("buffered too");
+    }
+
+    @Test
+    void mdcPutValuesReachLogbackInRealtimeMode() {
+        MDC.put("requestId", "abc-123");
+        try {
+            LoggerFactory.getLogger("com.example.Foo").warn("mdc message");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(appender.list)
+                .extracting(event -> event.getMDCPropertyMap().get("requestId"))
+                .containsExactly("abc-123");
     }
 
     @Test
