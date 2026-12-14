@@ -109,6 +109,7 @@ compared as strings.
 | Method | What it checks |
 |---|---|
 | `hasMdc(String key, Object value)` | Event's captured MDC contains the entry |
+| `doesNotHaveMdc(String key)` | Event's captured MDC does not contain the key (or the event captured no MDC) |
 | `hasMdcs(Map<String, ?>)` | Event's captured MDC contains all entries |
 
 ```java
@@ -130,6 +131,10 @@ assertThat(logs.logged(MyService.class, Level.WARN))
 |---|---|
 | `hasThreadName(String expected)` | Event was captured on the thread with the given name |
 | `hasThreadId(long expected)` | Event was captured on the thread with the given id |
+
+`hasThreadName` checks the name recorded on the event; `hasThreadId` checks the id of the thread
+whose MDC was snapshotted at capture time. For events captured by logsquelcher on the logging
+thread both describe the logging thread.
 
 `hasMdc`, `hasMdcs` and `hasThreadId` are only available for events captured by logsquelcher.
 

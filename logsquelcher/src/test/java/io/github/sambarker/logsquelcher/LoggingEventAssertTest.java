@@ -251,6 +251,59 @@ class LoggingEventAssertTest {
     }
 
     @Test
+    void doesNotHaveMdcPassesWhenEventCapturedWithoutMdc(CapturedLogs logs) {
+        LOG.warn("plain message");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .doesNotHaveMdc("requestId");
+    }
+
+    @Test
+    void doesNotHaveMdcPassesWhenKeyAbsent(CapturedLogs logs) {
+        MDC.put("user", "sbar");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .doesNotHaveMdc("requestId");
+    }
+
+    @Test
+    void doesNotHaveMdcFailsWhenKeyPresent(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .doesNotHaveMdc("requestId"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcWithNullExpectedValueMatchesOnlyANullEntry() {
+        Map<String, String> mdc = new java.util.HashMap<>();
+        mdc.put("k", null);
+        mdc.put("s", "null");
+        var event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "msg",
+                null, null, 1L, "capture-thread", null, null,
+                java.util.Collections.unmodifiableMap(mdc), 1L);
+
+        assertThat(event).hasMdc("k", null);
+        assertThatThrownBy(() -> assertThat(event).hasMdc("s", null))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
     void hasThreadNamePassesWhenNameMatches(CapturedLogs logs) {
         LOG.warn("same thread");
 
