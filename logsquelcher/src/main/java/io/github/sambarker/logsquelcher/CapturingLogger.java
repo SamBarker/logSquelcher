@@ -8,6 +8,8 @@ import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.MDCAdapter;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -37,7 +39,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
                 event.getThreadName() != null ? event.getThreadName() : Thread.currentThread().getName(),
-                event.getKeyValuePairs(), null);
+                event.getKeyValuePairs(), null, mdcSnapshot(), Thread.currentThread().getId());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);
@@ -49,7 +51,8 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
             String messagePattern, Object[] arguments, Throwable throwable) {
         var captured = new LogSquelcherLoggingEvent(
                 level, name, messagePattern, arguments, throwable,
-                System.currentTimeMillis(), Thread.currentThread().getName(), null, null);
+                System.currentTimeMillis(), Thread.currentThread().getName(), null, null,
+                mdcSnapshot(), Thread.currentThread().getId());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);
@@ -69,6 +72,18 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     @Override
     public String getFullyQualifiedCallerName() {
         return CapturingLogger.class.getName();
+    }
+
+    /**
+     * Snapshot of the MDC as seen by the logging thread. Reads from the adapter this logger was
+     * constructed with (the provider's delegating adapter in production), falling back to the
+     * globally bound SLF4J adapter for directly-constructed loggers.
+     */
+    private Map<String, String> mdcSnapshot() {
+        MDCAdapter adapter = delegateMdcAdapter != null ? delegateMdcAdapter
+                : org.slf4j.MDC.getMDCAdapter();
+        Map<String, String> copy = adapter.getCopyOfContextMap();
+        return copy != null ? java.util.Collections.unmodifiableMap(new LinkedHashMap<>(copy)) : null;
     }
 
     @Override

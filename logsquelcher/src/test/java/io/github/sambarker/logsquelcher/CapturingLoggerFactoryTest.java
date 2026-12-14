@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.entry;
 
 class CapturingLoggerFactoryTest {
 
@@ -245,7 +246,9 @@ class CapturingLoggerFactoryTest {
     @Test
     void shouldRestoreDelegateMdcAfterForcedReplayWithKeyValuePairs() {
         // Given — a marker-aware non-LocationAware backend fed by the delegate's MDC adapter,
-        // carrying some context of its own
+        // carrying some context of its own. The event was captured with no MDC, so during the
+        // forward the delegate's own context is masked; the forced call sees exactly the
+        // key-value pairs layered onto the captured (empty) snapshot.
         RecordingMdcAdapter delegateMdc = new RecordingMdcAdapter();
         delegateMdc.put("runtime", "kept-by-restore");
         List<NormalizedCall> calls = new ArrayList<>();
@@ -271,8 +274,7 @@ class CapturingLoggerFactoryTest {
                 .satisfies(call -> assertThat(call.marker.getName()).isEqualTo(EffectiveLogLevel.MARKER_NAME));
         assertThat(contextAtCall).singleElement()
                 .satisfies(context -> assertThat(context)
-                        .containsEntry("requestId", "abc-123")
-                        .containsEntry("runtime", "kept-by-restore"));
+                        .containsExactly(entry("requestId", "abc-123")));
         assertThat(delegateMdc.getCopyOfContextMap())
                 .doesNotContainKey("requestId")
                 .containsEntry("runtime", "kept-by-restore");

@@ -72,11 +72,39 @@ class CapturingLoggerFactory implements ILoggerFactory {
                 && !isEnabledWithMarker(real, event.getLevel(), EffectiveLogLevelMarker.INSTANCE);
     }
 
+    /**
+     * Delivers the event to the delegate. Backends resolve MDC from the thread, never from the
+     * event, so around the forward call the captured snapshot is installed on the delegate's MDC
+     * adapter and the previous context restored afterwards — a replayed event must render the
+     * MDC that was on the capturing thread, not whatever the replay thread happens to carry.
+     *
+     * <p>log4j2's adapter rejects {@code setContextMap(null)} (NPE inside {@code copyAndPutAll}),
+     * so "no MDC captured" is installed — and restored — as an empty map rather than {@code null}.
+     * This also masks the replay thread's leftover context for events captured without MDC.
+     */
     static ForwardResult forward(Logger real, LoggingEvent event) {
         return forward(real, event, null);
     }
 
     static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter delegateMdcAdapter) {
+        if (delegateMdcAdapter == null) {
+            return doForward(real, event, delegateMdcAdapter);
+        }
+        Map<String, String> previous = delegateMdcAdapter.getCopyOfContextMap();
+        Map<String, String> captured = capturedMdc(event);
+        delegateMdcAdapter.setContextMap(captured != null ? captured : Map.of());
+        try {
+            return doForward(real, event, delegateMdcAdapter);
+        } finally {
+            delegateMdcAdapter.setContextMap(previous != null ? previous : Map.of());
+        }
+    }
+
+    private static Map<String, String> capturedMdc(LoggingEvent event) {
+        return event instanceof LogSquelcherLoggingEvent own ? own.mdc() : null;
+    }
+
+    private static ForwardResult doForward(Logger real, LoggingEvent event, MDCAdapter delegateMdcAdapter) {
         if (real.isEnabledForLevel(event.getLevel())) {
             if (real instanceof LoggingEventAware lea) {
                 lea.log(event);
