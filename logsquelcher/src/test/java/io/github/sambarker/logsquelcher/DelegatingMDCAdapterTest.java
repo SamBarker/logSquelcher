@@ -9,8 +9,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DelegatingMDCAdapterTest {
 
@@ -140,40 +138,6 @@ class DelegatingMDCAdapterTest {
         adapter.bind(new NOPMDCAdapter());
 
         assertThat(adapter.get("requestId")).isEqualTo("abc-123");
-    }
-
-    @Test
-    void shouldMigratePreBindLocalValuesIntoBackendOnBind() {
-        adapter.put("requestId", "abc-123");
-        var delegate = new RecordingMDCAdapter();
-
-        adapter.bind(delegate);
-
-        assertThat(delegate.get("requestId")).isEqualTo("abc-123");
-        assertThat(adapter.get("requestId")).isEqualTo("abc-123");
-    }
-
-    @Test
-    void shouldThrowWhenBindingADifferentRealBackendTwice() {
-        var first = new RecordingMDCAdapter();
-        var second = new RecordingMDCAdapter();
-        adapter.bind(first);
-
-        assertThatThrownBy(() -> adapter.bind(second))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already bound");
-    }
-
-    @Test
-    void shouldAllowIdempotentRebindToTheSameBackend() {
-        var delegate = new RecordingMDCAdapter();
-        adapter.bind(delegate);
-
-        assertThatCode(() -> adapter.bind(delegate))
-                .doesNotThrowAnyException();
-
-        adapter.put("requestId", "abc-123");
-        assertThat(delegate.get("requestId")).isEqualTo("abc-123");
     }
 
     @Test

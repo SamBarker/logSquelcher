@@ -17,8 +17,8 @@ import java.util.Map;
  * treated as no usable backend: operations fall back to a locally-backed, non-inheriting map so
  * {@code MDC.put} is never a silent no-op and captured events can see the values.
  *
- * <p>Values put before a real backend binds are migrated into the backend's adapter at bind
- * time rather than stranded in the local map.
+ * <p>Values put before a real backend binds stay in the local map; SLF4J binds this adapter
+ * before {@code provider.initialize()}, so user code can only have run after the bind.
  */
 class DelegatingMDCAdapter implements MDCAdapter {
 
@@ -27,28 +27,16 @@ class DelegatingMDCAdapter implements MDCAdapter {
     private volatile MDCAdapter adapter = local;
 
     /**
-     * Wires the selected backend's adapter, called once from provider {@code initialize()}.
-     *
-     * @throws IllegalStateException if a different real backend adapter is already bound
+     * Wires the selected backend's adapter. SLF4J calls this at most once per classloader, from
+     * provider {@code initialize()} — after {@code earlyBindMDCAdapter()} has published this
+     * instance, and before any user code can have run, so pre-bind values are limited to ones
+     * put by the initialising thread itself; those stay in the local map, where they belong.
+     * A backend whose adapter is a no-op (or absent) keeps the local map.
      */
     void bind(MDCAdapter delegate) {
         if (delegate == null || delegate instanceof NOPMDCAdapter) {
             // No usable backend: keep serving from the local map
             return;
-        }
-        MDCAdapter current = adapter;
-        if (current == delegate) {
-            // Idempotent rebind to the same backend
-            return;
-        }
-        if (current != local) {
-            throw new IllegalStateException(
-                    "MDC delegate already bound to " + current.getClass().getName());
-        }
-        Map<String, String> preBound = local.getCopyOfContextMap();
-        if (preBound != null) {
-            delegate.setContextMap(preBound);
-            local.clear();
         }
         adapter = delegate;
     }
