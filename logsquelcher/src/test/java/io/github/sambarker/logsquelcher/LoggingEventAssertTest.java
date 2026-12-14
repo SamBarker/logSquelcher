@@ -242,12 +242,11 @@ class LoggingEventAssertTest {
     }
 
     @Test
-    void hasMdcFailsWithClearMessageForForeignEvents() {
-        LoggingEvent foreign = new ForeignLoggingEvent();
-
-        assertThatThrownBy(() -> assertThat(foreign).hasMdc("requestId", "abc-123"))
+    void hasMdcFailsForForeignEvents() {
+        assertThatThrownBy(() -> assertThat(new ForeignLoggingEvent())
+                        .hasMdc("requestId", "abc-123"))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("logsquelcher");
+                .hasMessageContaining("captured no MDC");
     }
 
     @Test
@@ -344,12 +343,16 @@ class LoggingEventAssertTest {
     }
 
     @Test
-    void hasThreadIdFailsWithClearMessageForForeignEvents() {
-        LoggingEvent foreign = new ForeignLoggingEvent();
+    void doesNotHaveMdcPassesForForeignEvents() {
+        assertThat(new ForeignLoggingEvent()).doesNotHaveMdc("requestId");
+    }
 
-        assertThatThrownBy(() -> assertThat(foreign).hasThreadId(Thread.currentThread().getId()))
+    @Test
+    void hasThreadIdFailsForForeignEvents() {
+        assertThatThrownBy(() -> assertThat(new ForeignLoggingEvent())
+                        .hasThreadId(Thread.currentThread().getId()))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("logsquelcher");
+                .hasMessageContaining("no thread identity");
     }
 
     private static final class ForeignLoggingEvent implements LoggingEvent {

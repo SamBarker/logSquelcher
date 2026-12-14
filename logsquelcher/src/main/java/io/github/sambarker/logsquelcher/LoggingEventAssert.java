@@ -165,27 +165,22 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
      *
      * <p>Name and id come from a single capture-time snapshot, so this assertion and
      * {@link #hasThreadName(String)} always describe the same thread for events captured by
-     * logsquelcher.
+     * logsquelcher. A non-logsquelcher event captured nothing, so this fails.
      */
     public LoggingEventAssert hasThreadId(long expected) {
         isNotNull();
-        LogSquelcherLoggingEvent own = ownEvent();
+        if (!(actual instanceof LogSquelcherLoggingEvent own)) {
+            failWithMessage("Expected thread id <%s> but the event captured no thread identity (only events captured by logsquelcher carry one)",
+                    expected);
+            return this;
+        }
         Assertions.assertThat(own.thread().id()).as("thread id").isEqualTo(expected);
         return this;
     }
 
     private Map<String, String> capturedMdc() {
-        return ownEvent().mdc();
-    }
-
-    private LogSquelcherLoggingEvent ownEvent() {
-        if (actual instanceof LogSquelcherLoggingEvent own) {
-            return own;
-        }
-        // failWithMessage always throws; the exception below is required only to satisfy javac
-        failWithMessage("MDC and thread-id assertions are only available for events captured by logsquelcher, but this event is a <%s>",
-                actual.getClass().getName());
-        throw new IllegalStateException("unreachable");
+        // A foreign event captured nothing; assertions on it behave as if no MDC was captured
+        return actual instanceof LogSquelcherLoggingEvent own ? own.mdc() : null;
     }
 
     /**
