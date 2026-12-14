@@ -52,7 +52,7 @@ class RealtimeLoggingTest {
     @Test
     void delegateReceivesEventImmediatelyWhenRealtimeEnabled() {
         var spy = new SpyLogger();
-        var logger = new CapturingLogger("com.example.Foo", spy, null);
+        var logger = new CapturingLogger("com.example.Foo", spy, new LocalMDCAdapter());
 
         logger.warn("hello realtime");
 
@@ -64,7 +64,7 @@ class RealtimeLoggingTest {
     @Test
     void eventIsStillBufferedInRealtimeMode() {
         var spy = new SpyLogger();
-        var logger = new CapturingLogger("com.example.Foo", spy, null);
+        var logger = new CapturingLogger("com.example.Foo", spy, new LocalMDCAdapter());
 
         logger.warn("buffered too");
 
@@ -92,7 +92,7 @@ class RealtimeLoggingTest {
     void delegateNotCalledAtLogTimeWhenRealtimeDisabled() {
         LogSquelcherConfig.REALTIME_LOGGING = false;
         var spy = new SpyLogger();
-        var logger = new CapturingLogger("com.example.Foo", spy, null);
+        var logger = new CapturingLogger("com.example.Foo", spy, new LocalMDCAdapter());
 
         logger.warn("no live forward");
 
@@ -102,7 +102,7 @@ class RealtimeLoggingTest {
     @Test
     void fluentApiAlsoForwardsLiveInRealtimeMode() {
         var spy = new SpyLogger();
-        var logger = new CapturingLogger("com.example.Foo", spy, null);
+        var logger = new CapturingLogger("com.example.Foo", spy, new LocalMDCAdapter());
 
         logger.atWarn().addKeyValue("requestId", "abc").log("fluent message");
 
@@ -116,7 +116,7 @@ class RealtimeLoggingTest {
         // Given — an override enables DEBUG on a backend that, like slf4j-simple, ignores markers
         EffectiveLevelOverrides.set("com.example.Foo", Level.DEBUG);
         var backend = new RecordingInfoOnlyLogger();
-        var logger = new CapturingLogger("com.example.Foo", backend, null);
+        var logger = new CapturingLogger("com.example.Foo", backend, new LocalMDCAdapter());
 
         // When
         logger.debug("first dropped debug");

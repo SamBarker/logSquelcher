@@ -11,6 +11,7 @@ import org.slf4j.spi.MDCAdapter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -22,7 +23,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     CapturingLogger(String name, Logger realLogger, MDCAdapter mdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
-        this.mdcAdapter = mdcAdapter;
+        this.mdcAdapter = Objects.requireNonNull(mdcAdapter, "mdcAdapter");
     }
 
     @Override
@@ -74,13 +75,9 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     /**
      * Snapshot of the MDC as seen by the logging thread. Reads from the adapter this logger was
-     * constructed with (the provider's delegating adapter in production); a logger constructed
-     * without one captures no MDC.
+     * constructed with (the provider's delegating adapter in production).
      */
     private Map<String, String> mdcSnapshot() {
-        if (mdcAdapter == null) {
-            return null;
-        }
         Map<String, String> copy = mdcAdapter.getCopyOfContextMap();
         return copy != null ? Collections.unmodifiableMap(new LinkedHashMap<>(copy)) : null;
     }

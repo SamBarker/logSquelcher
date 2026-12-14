@@ -23,7 +23,7 @@ class EffectiveLogLevelHierarchyTest {
         // An INFO-and-above backend, so a missing override means DEBUG is not enabled
         return new CapturingLogger(name, new AbstractTestLogger(
                 EnumSet.of(Level.INFO, Level.WARN, Level.ERROR), name) {
-        }, null);
+        }, new LocalMDCAdapter());
     }
 
     @Test
@@ -65,7 +65,7 @@ class EffectiveLogLevelHierarchyTest {
         // ERROR-only backend so an inherited WARN is distinguishable from the backend's own level
         var grandchild = new CapturingLogger("io.example.pkg.Foo.Bar", new AbstractTestLogger(
                 EnumSet.of(Level.ERROR), "io.example.pkg.Foo.Bar") {
-        }, null);
+        }, new LocalMDCAdapter());
 
         // Then
         assertThat(logger.isDebugEnabled()).isFalse();

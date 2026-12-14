@@ -16,6 +16,7 @@ import org.slf4j.spi.MDCAdapter;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -39,7 +40,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
 
     CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter mdcAdapter) {
         this.delegate = delegate;
-        this.mdcAdapter = mdcAdapter;
+        this.mdcAdapter = Objects.requireNonNull(mdcAdapter, "mdcAdapter");
     }
 
     ILoggerFactory getDelegate() {
@@ -77,9 +78,6 @@ class CapturingLoggerFactory implements ILoggerFactory {
      * MDC that was on the capturing thread, not whatever the replay thread happens to carry.
      */
     static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter mdcAdapter) {
-        if (mdcAdapter == null) {
-            return doForward(real, event, mdcAdapter);
-        }
         return withMdc(mdcAdapter, capturedMdc(event),
                 () -> doForward(real, event, mdcAdapter));
     }
@@ -187,7 +185,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
     private static void emitForcedViaLevelCall(Logger real, LoggingEvent event,
             MDCAdapter mdcAdapter) {
         List<KeyValuePair> keyValuePairs = event.getKeyValuePairs();
-        if (keyValuePairs == null || keyValuePairs.isEmpty() || mdcAdapter == null) {
+        if (keyValuePairs == null || keyValuePairs.isEmpty()) {
             emitForcedViaLevelCall(real, event);
             return;
         }
