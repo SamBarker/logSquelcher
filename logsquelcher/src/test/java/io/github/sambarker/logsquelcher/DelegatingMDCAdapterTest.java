@@ -6,8 +6,11 @@ import org.slf4j.spi.MDCAdapter;
 
 import java.util.Deque;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DelegatingMDCAdapterTest {
 
@@ -78,6 +81,7 @@ class DelegatingMDCAdapterTest {
         adapter.put("before", "kept-local");
 
         adapter.bind(delegate);
+        delegate.calls.clear();
         adapter.put("requestId", "abc-123");
         adapter.remove("requestId");
         adapter.setContextMap(Map.of("k", "v"));
@@ -108,7 +112,7 @@ class DelegatingMDCAdapterTest {
     void shouldNotInheritValuesToChildThreads() throws InterruptedException {
         adapter.put("requestId", "abc-123");
 
-        var childMap = new java.util.concurrent.atomic.AtomicReference<Map<String, String>>();
+        var childMap = new AtomicReference<Map<String, String>>();
         Thread child = new Thread(() -> {
             childMap.set(adapter.getCopyOfContextMap());
             adapter.pushByKey("stack", "child-value");
@@ -138,39 +142,91 @@ class DelegatingMDCAdapterTest {
         assertThat(adapter.get("requestId")).isEqualTo("abc-123");
     }
 
+    @Test
+    void shouldMigratePreBindLocalValuesIntoBackendOnBind() {
+        adapter.put("requestId", "abc-123");
+        var delegate = new RecordingMDCAdapter();
+
+        adapter.bind(delegate);
+
+        assertThat(delegate.get("requestId")).isEqualTo("abc-123");
+        assertThat(adapter.get("requestId")).isEqualTo("abc-123");
+    }
+
+    @Test
+    void shouldThrowWhenBindingADifferentRealBackendTwice() {
+        var first = new RecordingMDCAdapter();
+        var second = new RecordingMDCAdapter();
+        adapter.bind(first);
+
+        assertThatThrownBy(() -> adapter.bind(second))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already bound");
+    }
+
+    @Test
+    void shouldAllowIdempotentRebindToTheSameBackend() {
+        var delegate = new RecordingMDCAdapter();
+        adapter.bind(delegate);
+
+        assertThatCode(() -> adapter.bind(delegate))
+                .doesNotThrowAnyException();
+
+        adapter.put("requestId", "abc-123");
+        assertThat(delegate.get("requestId")).isEqualTo("abc-123");
+    }
+
+    @Test
+    void shouldServeLocalMapWhenBoundToNull() {
+        adapter.bind(null);
+
+        adapter.put("requestId", "abc-123");
+
+        assertThat(adapter.get("requestId")).isEqualTo("abc-123");
+    }
+
     private static final class RecordingMDCAdapter implements MDCAdapter {
         final java.util.List<String> calls = new java.util.ArrayList<>();
+        private java.util.Map<String, String> contextMap;
 
         @Override
         public void put(String key, String val) {
             calls.add("put:" + key);
+            map().put(key, val);
         }
 
         @Override
         public String get(String key) {
             calls.add("get:" + key);
-            return null;
+            return contextMap != null ? contextMap.get(key) : null;
         }
 
         @Override
         public void remove(String key) {
             calls.add("remove:" + key);
+            if (contextMap != null) {
+                contextMap.remove(key);
+            }
         }
 
         @Override
         public void clear() {
             calls.add("clear");
+            if (contextMap != null) {
+                contextMap.clear();
+            }
         }
 
         @Override
         public Map<String, String> getCopyOfContextMap() {
             calls.add("getCopyOfContextMap");
-            return null;
+            return contextMap != null ? new java.util.LinkedHashMap<>(contextMap) : null;
         }
 
         @Override
         public void setContextMap(Map<String, String> contextMap) {
-            calls.add("setContextMap:" + contextMap.size());
+            calls.add("setContextMap:" + (contextMap == null ? "null" : contextMap.size()));
+            this.contextMap = contextMap != null ? new java.util.LinkedHashMap<>(contextMap) : null;
         }
 
         @Override
@@ -193,6 +249,13 @@ class DelegatingMDCAdapterTest {
         @Override
         public void clearDequeByKey(String key) {
             calls.add("clearDequeByKey:" + key);
+        }
+
+        private Map<String, String> map() {
+            if (contextMap == null) {
+                contextMap = new java.util.LinkedHashMap<>();
+            }
+            return contextMap;
         }
     }
 }
