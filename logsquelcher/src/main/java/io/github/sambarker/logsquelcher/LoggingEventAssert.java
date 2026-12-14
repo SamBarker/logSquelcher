@@ -100,6 +100,67 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     }
 
     /**
+     * Verifies that the event's captured MDC contains an entry with the given key and value.
+     *
+     * <p>MDC values are compared as strings, the same way they are stored.
+     */
+    public LoggingEventAssert hasMdc(String key, Object value) {
+        isNotNull();
+        Map<String, String> mdc = capturedMdc();
+        boolean found = mdc != null && mdc.entrySet().stream()
+                .anyMatch(kv -> key.equals(kv.getKey()) && String.valueOf(value).equals(kv.getValue()));
+        if (mdc == null) {
+            failWithMessage("Expected MDC to contain <%s=%s> but the event captured no MDC", key, value);
+            return this;
+        }
+        if (!found) {
+            failWithMessage("Expected MDC to contain <%s=%s> but was <%s>", key, value, mdc);
+        }
+        return this;
+    }
+
+    /**
+     * Verifies that the event's captured MDC contains all entries in {@code expected}.
+     */
+    public LoggingEventAssert hasMdcs(Map<String, ?> expected) {
+        isNotNull();
+        expected.forEach(this::hasMdc);
+        return this;
+    }
+
+    /**
+     * Verifies that the event was captured on the thread with the given name.
+     */
+    public LoggingEventAssert hasThreadName(String expected) {
+        isNotNull();
+        Assertions.assertThat(actual.getThreadName()).as("thread name").isEqualTo(expected);
+        return this;
+    }
+
+    /**
+     * Verifies that the event was captured on the thread with the given id.
+     */
+    public LoggingEventAssert hasThreadId(long expected) {
+        isNotNull();
+        ownEvent();
+        Assertions.assertThat(((LogSquelcherLoggingEvent) actual).threadId()).as("thread id").isEqualTo(expected);
+        return this;
+    }
+
+    private Map<String, String> capturedMdc() {
+        return ownEvent().mdc();
+    }
+
+    private LogSquelcherLoggingEvent ownEvent() {
+        if (actual instanceof LogSquelcherLoggingEvent own) {
+            return own;
+        }
+        failWithMessage("MDC and thread-id assertions are only available for events captured by logsquelcher, but this event is a <%s>",
+                actual.getClass().getName());
+        throw new IllegalStateException("unreachable");
+    }
+
+    /**
      * Verifies that the event's key-value pairs contain an entry with the given key and value.
      */
     public LoggingEventAssert containsKeyValue(String key, Object value) {

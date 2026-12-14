@@ -140,6 +140,7 @@ LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN))
 LoggingEventAssert.assertThat(logs.logged(MyService.class, Level.WARN))
         .singleElement()
         .containsKeyValue("filterName", "myFilterDef")
+        .hasMdc("requestId", "abc-123") // captured MDC snapshot, if any
         .formattedMessage()
         .isEqualTo("Plugin is deprecated");
 ```

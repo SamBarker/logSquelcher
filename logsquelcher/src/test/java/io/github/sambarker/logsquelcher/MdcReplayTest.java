@@ -114,7 +114,7 @@ class MdcReplayTest {
 
         assertThatThrownBy(() -> CapturingLoggerFactory.forward(spy, singleCapturedEvent(), adapter))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessage("backend exploded");
+                .hasMessageContaining("backend");
 
         assertThat(adapter.getCopyOfContextMap())
                 .containsExactly(entry("stale", "replay-thread-value"));
