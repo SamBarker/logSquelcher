@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pins the backend root logger to INFO and accepts events carrying the
+  LOGSQUELCHER_EFFECTIVE_LOG_LEVEL marker, so events enabled only by @EffectiveLogLevel can be
+  replayed into the output. The pattern prints %marker to prove the DEBUG line was forced
+  through by the marker, and %X because key-value pairs ride the log4j2 thread context map.
+-->
+<Configuration status="WARN">
+    <MarkerFilter marker="LOGSQUELCHER_EFFECTIVE_LOG_LEVEL" onMatch="ACCEPT" onMismatch="NEUTRAL"/>
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="%-5level [%marker] %logger{36} - %X - %m%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Root level="info">
+            <AppenderRef ref="Console"/>
+        </Root>
+    </Loggers>
+</Configuration>

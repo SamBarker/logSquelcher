@@ -1,16 +1,27 @@
 package io.github.sambarker.logsquelcher;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.event.Level;
+
+import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CapturingLoggerTest {
 
     @BeforeEach
+    @AfterEach
     void reset() {
         EventBuffer.reset();
+        EffectiveLevelOverrides.reset();
+    }
+
+    private CapturingLogger captureLoggerWithInfoBackend() {
+        return new CapturingLogger("com.example.Foo", new io.github.sambarker.logsquelcher.fixture.AbstractTestLogger(
+                EnumSet.of(Level.INFO, Level.WARN, Level.ERROR), "com.example.Foo") {
+        });
     }
 
     @Test
@@ -93,5 +104,51 @@ class CapturingLoggerTest {
                 .singleElement()
                 .extracting(e -> e.loggingEvent().getThrowable())
                 .isSameAs(ex);
+    }
+
+    @Test
+    void shouldNotCaptureLoggingEventWhenLevelDisabled() {
+        // Given
+        var logger = captureLoggerWithInfoBackend();
+
+        // When
+        logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+
+        // Then
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();
+    }
+
+    @Test
+    void shouldCaptureLoggingEventWhenEffectiveLevelEnablesIt() {
+        // Given
+        EffectiveLevelOverrides.set("com.example.Foo", Level.DEBUG);
+        var logger = captureLoggerWithInfoBackend();
+
+        // When
+        logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+
+        // Then
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
+                .singleElement()
+                .extracting(e -> e.loggingEvent().getMessage())
+                .isEqualTo("direct event");
+    }
+
+    @Test
+    void shouldNotCaptureLoggingEventWhenEffectiveLevelDisablesIt() {
+        // Given
+        EffectiveLevelOverrides.set("com.example.Foo", Level.WARN);
+        var logger = new CapturingLogger("com.example.Foo",
+                new io.github.sambarker.logsquelcher.fixture.AbstractTestLogger("com.example.Foo") {
+                });
+
+        // When
+        logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
+                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+
+        // Then
+        assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();
     }
 }
