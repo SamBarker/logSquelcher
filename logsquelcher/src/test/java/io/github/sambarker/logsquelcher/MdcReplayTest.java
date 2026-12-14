@@ -96,8 +96,7 @@ class MdcReplayTest {
 
         CapturingLoggerFactory.forward(spy, event, adapter);
 
-        assertThat(spy.mdcDuringCall).singleElement()
-                .satisfies(mdc -> assertThat(mdc).isNotNull().isEmpty());
+        assertThat(spy.mdcDuringCall).singleElement().isNull();
         assertThat(adapter.getCopyOfContextMap())
                 .containsExactly(entry("stale", "replay-thread-value"));
     }

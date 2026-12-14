@@ -16,6 +16,10 @@ import java.util.Map;
  * (logback's {@code ThreadLocal} maps and log4j2's {@code DefaultThreadContextMap}). A value is
  * visible only on the thread that put it — there are no copies to go stale on thread pools or
  * event loops.
+ *
+ * <p>The keyed-deque API is implemented only for {@code MDCAdapter} interface completeness
+ * ({@code MDC.pushByKey} must not crash when logsquelcher is the provider). Deques are not
+ * captured, replayed or otherwise managed by logsquelcher.
  */
 class LocalMDCAdapter implements MDCAdapter {
 
@@ -58,8 +62,8 @@ class LocalMDCAdapter implements MDCAdapter {
 
     @Override
     public void clear() {
+        // MDC.clear() clears the context map only; the keyed deques have their own API
         contextMap.remove();
-        deques.remove();
     }
 
     @Override

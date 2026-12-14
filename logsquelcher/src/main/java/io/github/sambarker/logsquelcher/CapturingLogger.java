@@ -8,6 +8,7 @@ import org.slf4j.helpers.AbstractLogger;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.MDCAdapter;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -16,16 +17,16 @@ import java.util.function.Predicate;
 class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
-    private final MDCAdapter delegateMdcAdapter;
+    private final MDCAdapter mdcAdapter;
 
     CapturingLogger(String name, Logger realLogger) {
         this(name, realLogger, null);
     }
 
-    CapturingLogger(String name, Logger realLogger, MDCAdapter delegateMdcAdapter) {
+    CapturingLogger(String name, Logger realLogger, MDCAdapter mdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
-        this.delegateMdcAdapter = delegateMdcAdapter;
+        this.mdcAdapter = mdcAdapter;
     }
 
     @Override
@@ -63,7 +64,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (delegate.isEmpty()) {
             return;
         }
-        if (CapturingLoggerFactory.forward(delegate.get(), captured, delegateMdcAdapter)
+        if (CapturingLoggerFactory.forward(delegate.get(), captured, mdcAdapter)
                 == CapturingLoggerFactory.ForwardResult.DROPPED) {
             LogSquelcherExtension.reportForcedDropOnce();
         }
@@ -76,14 +77,15 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     /**
      * Snapshot of the MDC as seen by the logging thread. Reads from the adapter this logger was
-     * constructed with (the provider's delegating adapter in production), falling back to the
-     * globally bound SLF4J adapter for directly-constructed loggers.
+     * constructed with (the provider's delegating adapter in production); a logger constructed
+     * without one captures no MDC.
      */
     private Map<String, String> mdcSnapshot() {
-        MDCAdapter adapter = delegateMdcAdapter != null ? delegateMdcAdapter
-                : org.slf4j.MDC.getMDCAdapter();
-        Map<String, String> copy = adapter.getCopyOfContextMap();
-        return copy != null ? java.util.Collections.unmodifiableMap(new LinkedHashMap<>(copy)) : null;
+        if (mdcAdapter == null) {
+            return null;
+        }
+        Map<String, String> copy = mdcAdapter.getCopyOfContextMap();
+        return copy != null ? Collections.unmodifiableMap(new LinkedHashMap<>(copy)) : null;
     }
 
     @Override
