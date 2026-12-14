@@ -133,7 +133,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
                 + " sequentially (drop @Execution(CONCURRENT)) or set -Dlogsquelcher.realtimelogging=true to"
                 + " stream logs live.";
         return new LogSquelcherLoggingEvent(Level.WARN, CAVEAT_LOGGER_NAME, message, null, null,
-                System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null, null);
+                System.currentTimeMillis(), ThreadIdentity.current(), null, null, null);
     }
 
     private static int countForcedDrops(List<CapturedEvent> beforeAllSnapshot, List<CapturedEvent> window) {
@@ -163,7 +163,7 @@ public class LogSquelcherExtension implements BeforeAllCallback, AfterAllCallbac
 
     private static LogSquelcherLoggingEvent forcedDropCaveatEvent(String what) {
         return new LogSquelcherLoggingEvent(Level.WARN, CAVEAT_LOGGER_NAME, forcedDropCaveatMessage(what),
-                null, null, System.currentTimeMillis(), CAVEAT_LOGGER_NAME, null, null);
+                null, null, System.currentTimeMillis(), ThreadIdentity.current(), null, null, null);
     }
 
     private static String forcedDropCaveatMessage(String what) {

@@ -19,10 +19,6 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     private final Optional<Logger> delegate;
     private final MDCAdapter mdcAdapter;
 
-    CapturingLogger(String name, Logger realLogger) {
-        this(name, realLogger, null);
-    }
-
     CapturingLogger(String name, Logger realLogger, MDCAdapter mdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
@@ -36,11 +32,11 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (!isEnabledForLevel(event.getLevel())) {
             return;
         }
+        ThreadIdentity thread = ThreadIdentity.current();
         var captured = new LogSquelcherLoggingEvent(
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
-                event.getThreadName() != null ? event.getThreadName() : Thread.currentThread().getName(),
-                event.getKeyValuePairs(), null, mdcSnapshot(), Thread.currentThread().getId());
+                thread, event.getKeyValuePairs(), null, mdcSnapshot());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);
@@ -50,10 +46,11 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     @Override
     protected void handleNormalizedLoggingCall(Level level, Marker marker,
             String messagePattern, Object[] arguments, Throwable throwable) {
+        ThreadIdentity thread = ThreadIdentity.current();
         var captured = new LogSquelcherLoggingEvent(
                 level, name, messagePattern, arguments, throwable,
-                System.currentTimeMillis(), Thread.currentThread().getName(), null, null,
-                mdcSnapshot(), Thread.currentThread().getId());
+                System.currentTimeMillis(), thread, null, null,
+                mdcSnapshot());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);

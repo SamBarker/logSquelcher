@@ -21,13 +21,13 @@ class CapturingLoggerTest {
     private CapturingLogger captureLoggerWithInfoBackend() {
         return new CapturingLogger("com.example.Foo", new io.github.sambarker.logsquelcher.fixture.AbstractTestLogger(
                 EnumSet.of(Level.INFO, Level.WARN, Level.ERROR), "com.example.Foo") {
-        });
+        }, null);
     }
 
     @Test
     void warnCapturesMessagePatternAndArguments() {
         // Given
-        var logger = new CapturingLogger("com.example.Foo", null);
+        var logger = new CapturingLogger("com.example.Foo", null, null);
 
         // When
         logger.warn("hello {}", "world");
@@ -44,7 +44,7 @@ class CapturingLoggerTest {
     @Test
     void loggerNameIsCaptured() {
         // Given
-        var logger = new CapturingLogger("com.example.Foo", null);
+        var logger = new CapturingLogger("com.example.Foo", null, null);
 
         // When
         logger.info("msg");
@@ -59,7 +59,7 @@ class CapturingLoggerTest {
     @Test
     void levelIsCaptured() {
         // Given
-        var logger = new CapturingLogger("com.example.Foo", null);
+        var logger = new CapturingLogger("com.example.Foo", null, null);
 
         // When
         logger.error("boom");
@@ -74,7 +74,7 @@ class CapturingLoggerTest {
     @Test
     void keyValuePairsAreCaptured() {
         // Given
-        var logger = new CapturingLogger("com.example.Foo", null);
+        var logger = new CapturingLogger("com.example.Foo", null, null);
 
         // When
         logger.atWarn().addKeyValue("requestId", "abc123").log("something happened");
@@ -93,7 +93,7 @@ class CapturingLoggerTest {
     @Test
     void throwableIsCaptured() {
         // Given
-        var logger = new CapturingLogger("com.example.Foo", null);
+        var logger = new CapturingLogger("com.example.Foo", null, null);
         var ex = new RuntimeException("bad things");
 
         // When
@@ -113,7 +113,7 @@ class CapturingLoggerTest {
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+                "direct event", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();
@@ -127,7 +127,7 @@ class CapturingLoggerTest {
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+                "direct event", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE))
@@ -142,11 +142,11 @@ class CapturingLoggerTest {
         EffectiveLevelOverrides.set("com.example.Foo", Level.WARN);
         var logger = new CapturingLogger("com.example.Foo",
                 new io.github.sambarker.logsquelcher.fixture.AbstractTestLogger("com.example.Foo") {
-                });
+                }, null);
 
         // When
         logger.log(new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "direct event", null, null, System.currentTimeMillis(), "main", null, null));
+                "direct event", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null));
 
         // Then
         assertThat(EventBuffer.extractWindow(0, Long.MAX_VALUE)).isEmpty();

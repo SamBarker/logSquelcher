@@ -150,9 +150,9 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     /**
      * Verifies that the event was captured on the thread with the given name.
      *
-     * <p>The name is recorded from the event itself (SLF4J's interface carries no thread id,
-     * so the id assertion is separate); for events captured by logsquelcher on the logging
-     * thread this is the thread that logged the event.
+     * <p>Name and id come from a single capture-time snapshot, so this assertion and
+     * {@link #hasThreadId(long)} always describe the same thread for events captured by
+     * logsquelcher.
      */
     public LoggingEventAssert hasThreadName(String expected) {
         isNotNull();
@@ -163,15 +163,14 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     /**
      * Verifies that the event was captured on the thread with the given id.
      *
-     * <p>SLF4J's event model carries no thread id, so this is the id of the thread whose MDC
-     * was snapshotted at capture time — for events captured by logsquelcher, the logging
-     * thread. Unlike {@link #hasThreadName(String)}, it cannot reflect a foreign event built
-     * with someone else's thread name.
+     * <p>Name and id come from a single capture-time snapshot, so this assertion and
+     * {@link #hasThreadName(String)} always describe the same thread for events captured by
+     * logsquelcher.
      */
     public LoggingEventAssert hasThreadId(long expected) {
         isNotNull();
         LogSquelcherLoggingEvent own = ownEvent();
-        Assertions.assertThat(own.threadId()).as("thread id").isEqualTo(expected);
+        Assertions.assertThat(own.thread().id()).as("thread id").isEqualTo(expected);
         return this;
     }
 

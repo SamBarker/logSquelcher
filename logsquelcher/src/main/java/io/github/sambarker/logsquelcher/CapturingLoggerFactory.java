@@ -37,10 +37,6 @@ class CapturingLoggerFactory implements ILoggerFactory {
     private final MDCAdapter mdcAdapter;
     private final ConcurrentMap<String, CapturingLogger> loggers = new ConcurrentHashMap<>();
 
-    CapturingLoggerFactory(ILoggerFactory delegate) {
-        this(delegate, null);
-    }
-
     CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter mdcAdapter) {
         this.delegate = delegate;
         this.mdcAdapter = mdcAdapter;
@@ -80,10 +76,6 @@ class CapturingLoggerFactory implements ILoggerFactory {
      * adapter and the previous context restored afterwards — a replayed event must render the
      * MDC that was on the capturing thread, not whatever the replay thread happens to carry.
      */
-    static ForwardResult forward(Logger real, LoggingEvent event) {
-        return forward(real, event, null);
-    }
-
     static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter mdcAdapter) {
         if (mdcAdapter == null) {
             return doForward(real, event, mdcAdapter);
@@ -178,12 +170,14 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     private static LoggingEvent forcedWithMarker(LoggingEvent event) {
+        // The event was not captured by logsquelcher, so no thread snapshot exists for it;
+        // attribute the forced replay to the emitting thread.
         return event instanceof LogSquelcherLoggingEvent own
                 ? own.withMarker(EffectiveLogLevelMarker.INSTANCE)
                 : new LogSquelcherLoggingEvent(event.getLevel(), event.getLoggerName(),
                         event.getMessage(), event.getArgumentArray(), event.getThrowable(),
-                        event.getTimeStamp(), event.getThreadName(), event.getKeyValuePairs(),
-                        List.of(EffectiveLogLevelMarker.INSTANCE));
+                        event.getTimeStamp(), ThreadIdentity.current(), event.getKeyValuePairs(),
+                        List.of(EffectiveLogLevelMarker.INSTANCE), null);
     }
 
     /**

@@ -295,8 +295,8 @@ class LoggingEventAssertTest {
         mdc.put("k", null);
         mdc.put("s", "null");
         var event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "msg",
-                null, null, 1L, "capture-thread", null, null,
-                java.util.Collections.unmodifiableMap(mdc), 1L);
+                null, null, 1L, new ThreadIdentity("capture-thread", 1L), null, null,
+                java.util.Collections.unmodifiableMap(mdc));
 
         assertThat(event).hasMdc("k", null);
         assertThatThrownBy(() -> assertThat(event).hasMdc("s", null))

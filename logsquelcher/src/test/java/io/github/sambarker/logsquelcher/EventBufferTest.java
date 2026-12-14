@@ -17,7 +17,7 @@ class EventBufferTest {
 
     private static LoggingEvent event(String message) {
         return new LogSquelcherLoggingEvent(Level.WARN, "test", message, null, null,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
     }
 
     @Test

@@ -12,20 +12,8 @@ import java.util.Map;
 
 record LogSquelcherLoggingEvent(Level level, String loggerName, String message,
                               Object[] arguments, Throwable throwable, long timeStamp,
-                              String threadName, List<KeyValuePair> keyValuePairs,
-                              List<Marker> markers, Map<String, String> mdc,
-                              long threadId) implements LoggingEvent {
-
-    /**
-     * Convenience constructor for events captured outside the logging call path (caveats, tests):
-     * no MDC snapshot, thread id of the calling thread.
-     */
-    LogSquelcherLoggingEvent(Level level, String loggerName, String message,
-            Object[] arguments, Throwable throwable, long timeStamp,
-            String threadName, List<KeyValuePair> keyValuePairs, List<Marker> markers) {
-        this(level, loggerName, message, arguments, throwable, timeStamp, threadName,
-                keyValuePairs, markers, null, Thread.currentThread().getId());
-    }
+                              ThreadIdentity thread, List<KeyValuePair> keyValuePairs,
+                              List<Marker> markers, Map<String, String> mdc) implements LoggingEvent {
 
     @Override public Level getLevel() { return level; }
     @Override public String getLoggerName() { return loggerName; }
@@ -34,7 +22,7 @@ record LogSquelcherLoggingEvent(Level level, String loggerName, String message,
     @Override public List<Object> getArguments() { return arguments != null ? Arrays.asList(arguments) : null; }
     @Override public Throwable getThrowable() { return throwable; }
     @Override public long getTimeStamp() { return timeStamp; }
-    @Override public String getThreadName() { return threadName; }
+    @Override public String getThreadName() { return thread.name(); }
     @Override public List<Marker> getMarkers() { return markers; }
     @Override public List<KeyValuePair> getKeyValuePairs() { return keyValuePairs; }
 
@@ -45,6 +33,6 @@ record LogSquelcherLoggingEvent(Level level, String loggerName, String message,
         }
         withMarker.add(marker);
         return new LogSquelcherLoggingEvent(level, loggerName, message, arguments, throwable,
-                timeStamp, threadName, keyValuePairs, List.copyOf(withMarker), mdc, threadId);
+                timeStamp, thread, keyValuePairs, List.copyOf(withMarker), mdc);
     }
 }

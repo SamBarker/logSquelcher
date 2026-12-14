@@ -43,7 +43,7 @@ class MdcReplayTest {
         assertThat(captured).isInstanceOf(LogSquelcherLoggingEvent.class);
         var own = (LogSquelcherLoggingEvent) captured;
         assertThat(own.mdc()).containsExactly(entry("requestId", "abc-123"));
-        assertThat(own.threadId()).isEqualTo(Thread.currentThread().getId());
+        assertThat(own.thread().id()).isEqualTo(Thread.currentThread().getId());
         assertThat(captured.getThreadName()).isEqualTo(Thread.currentThread().getName());
     }
 
@@ -91,7 +91,7 @@ class MdcReplayTest {
     void forwardShouldMaskExistingContextWhenEventCapturedNoMdc() {
         var spy = new RecordingMdcLogger(adapter);
         var event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "message",
-                null, null, 1L, "capture-thread", null, null);
+                null, null, 1L, new ThreadIdentity("capture-thread", 1L), null, null, null);
         adapter.setContextMap(Map.of("stale", "replay-thread-value"));
 
         CapturingLoggerFactory.forward(spy, event, adapter);
