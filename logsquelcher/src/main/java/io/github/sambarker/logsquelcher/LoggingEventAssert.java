@@ -128,7 +128,7 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     public LoggingEventAssert doesNotHaveMdc(String key) {
         isNotNull();
         Map<String, String> mdc = capturedMdc();
-        if (mdc != null && mdc.keySet().stream().anyMatch(key::equals)) {
+        if (mdc != null && mdc.containsKey(key)) {
             failWithMessage("Expected MDC to not contain key <%s> but was <%s>", key, mdc);
         }
         return this;
