@@ -175,7 +175,7 @@ class LogSquelcherIntegrationTest {
             }
         };
 
-        var factory = new CapturingLoggerFactory(nonAwareDelegate, new LocalMDCAdapter());
+        var factory = new CapturingLoggerFactory(nonAwareDelegate);
         factory.replay(new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo",
                 "hello {}", new Object[]{"world"}, null,
                 System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null));

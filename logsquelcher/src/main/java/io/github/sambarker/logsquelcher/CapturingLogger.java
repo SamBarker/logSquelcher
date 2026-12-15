@@ -5,6 +5,7 @@ import org.slf4j.Marker;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.AbstractLogger;
+import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.MDCAdapter;
 
@@ -19,6 +20,15 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
     private final MDCAdapter mdcAdapter;
+
+    /**
+     * Default MDC wiring for callers that don't care about MDC: the globally bound SLF4J
+     * adapter — the one {@code MDC.put} writes to — so a standalone logger sees MDC with zero
+     * wiring. Pass your own adapter explicitly to uncouple from the global one.
+     */
+    CapturingLogger(String name, Logger realLogger) {
+        this(name, realLogger, MDC.getMDCAdapter());
+    }
 
     CapturingLogger(String name, Logger realLogger, MDCAdapter mdcAdapter) {
         this.name = name;

@@ -32,7 +32,7 @@ class CapturingLoggerFactoryTest {
         // Given
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new StubBackendLogger(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
                 System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -50,7 +50,7 @@ class CapturingLoggerFactoryTest {
         // Given
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new WarnOnlyStubLogger(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent infoEvent = new LogSquelcherLoggingEvent(Level.INFO, "com.example.Foo", "filtered", null, null,
                 System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -66,7 +66,7 @@ class CapturingLoggerFactoryTest {
     @Test
     void replayIsNoOpWhenNoDelegatePresent() {
         // Given
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(null, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(null);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
                 System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -78,7 +78,7 @@ class CapturingLoggerFactoryTest {
     void replayIsNoOpWhenRealLoggerIsNotLoggingEventAware() {
         // Given
         ILoggerFactory delegate = name -> new NonLoggingEventAwareLogger(name);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
                 System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -90,7 +90,7 @@ class CapturingLoggerFactoryTest {
     void isEnabledDelegatesToRealLogger() {
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new WarnOnlyStubLogger(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         var logger = factory.getLogger("com.example.Foo");
 
         assertThat(logger.isTraceEnabled()).isFalse();
@@ -102,7 +102,7 @@ class CapturingLoggerFactoryTest {
 
     @Test
     void isEnabledReturnsTrueWhenNoDelegatePresent() {
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(null, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(null);
         var logger = factory.getLogger("com.example.Foo");
 
         assertThat(logger.isTraceEnabled()).isTrue();
@@ -113,7 +113,7 @@ class CapturingLoggerFactoryTest {
     @Test
     void getLoggerReturnsSeparateCapturingLoggerPerName() {
         // Given
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(null, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(null);
 
         // When
         var a = factory.getLogger("a");
@@ -131,7 +131,7 @@ class CapturingLoggerFactoryTest {
         // but supplying its own fluent event builder
         RecordingEventBuilder builder = new RecordingEventBuilder();
         ILoggerFactory delegate = name -> new FluentBackendLogger(name, builder);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         RuntimeException boom = new RuntimeException("boom");
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello {}",
                 new Object[]{"world"}, boom, System.currentTimeMillis(), new ThreadIdentity("main", 1L),
@@ -158,7 +158,7 @@ class CapturingLoggerFactoryTest {
         // MarkerFilter turbo filter
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new MarkerAwareEventAwareBackend(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
                 "forced debug", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -181,7 +181,7 @@ class CapturingLoggerFactoryTest {
         // Given
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new StubBackendLogger(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.INFO, "com.example.Foo",
                 "plain info", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -204,7 +204,7 @@ class CapturingLoggerFactoryTest {
         // Given — an INFO backend that, like slf4j-simple, ignores markers
         List<LoggingEvent> received = new ArrayList<>();
         ILoggerFactory delegate = name -> new WarnOnlyStubLogger(name, received);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
                 "unwelcome debug", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
@@ -223,7 +223,7 @@ class CapturingLoggerFactoryTest {
         // LocationAwareLogger, so the forced call degrades to the marker-carrying level call
         List<NormalizedCall> calls = new ArrayList<>();
         ILoggerFactory delegate = name -> new RecordingNonAwareBackend(name, calls);
-        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, new LocalMDCAdapter());
+        CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         RuntimeException boom = new RuntimeException("boom");
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
                 "forced {} {}", new Object[]{"big", "world"}, boom,

@@ -1,6 +1,7 @@
 package io.github.sambarker.logsquelcher;
 
 import org.slf4j.ILoggerFactory;
+import org.slf4j.MDC;
 import org.slf4j.Logger;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
@@ -37,6 +38,15 @@ class CapturingLoggerFactory implements ILoggerFactory {
     private final ILoggerFactory delegate;
     private final MDCAdapter mdcAdapter;
     private final ConcurrentMap<String, CapturingLogger> loggers = new ConcurrentHashMap<>();
+
+    /**
+     * Default MDC wiring: the globally bound SLF4J adapter. Production always passes the
+     * provider's delegating adapter explicitly; this convenience form exists so simple setups
+     * need no wiring.
+     */
+    CapturingLoggerFactory(ILoggerFactory delegate) {
+        this(delegate, MDC.getMDCAdapter());
+    }
 
     CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter mdcAdapter) {
         this.delegate = delegate;
