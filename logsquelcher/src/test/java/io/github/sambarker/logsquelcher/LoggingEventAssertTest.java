@@ -3,8 +3,11 @@ package io.github.sambarker.logsquelcher;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.slf4j.event.Level;
+import org.slf4j.event.LoggingEvent;
 
+import java.util.List;
 import java.util.Map;
 
 import static io.github.sambarker.logsquelcher.LoggingEventAssert.assertThat;
@@ -130,6 +133,239 @@ class LoggingEventAssertTest {
                 .containsKeyValue("k", "v")
                 .formattedMessage()
                 .isEqualTo("hello world");
+    }
+
+    @Test
+    void hasMdcPassesWhenEntryPresent(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasMdc("requestId", "abc-123");
+    }
+
+    @Test
+    void hasMdcCallsSeeTheCaptureTimeSnapshotNotTheLiveMdc(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+        MDC.put("requestId", "mutated-after-logging");
+        try {
+            assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                    .singleElement()
+                    .hasMdc("requestId", "abc-123");
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    @Test
+    void hasMdcFailsWhenValueDiffers(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasMdc("requestId", "different"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcFailsWhenKeyAbsent(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasMdc("otherKey", "abc-123"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcFailsWhenEventCapturedWithoutMdc(CapturedLogs logs) {
+        LOG.warn("plain message");
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasMdc("requestId", "abc-123"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcsPassesWhenAllEntriesPresent(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        MDC.put("user", "sbar");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasMdcs(Map.of("requestId", "abc-123", "user", "sbar"));
+    }
+
+    @Test
+    void hasMdcsFailsWhenAnyEntryMissing(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasMdcs(Map.of("requestId", "abc-123", "user", "sbar")))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcFailsForForeignEvents() {
+        assertThatThrownBy(() -> assertThat(new ForeignLoggingEvent())
+                        .hasMdc("requestId", "abc-123"))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("captured no MDC");
+    }
+
+    @Test
+    void doesNotHaveMdcPassesWhenEventCapturedWithoutMdc(CapturedLogs logs) {
+        LOG.warn("plain message");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .doesNotHaveMdc("requestId");
+    }
+
+    @Test
+    void doesNotHaveMdcPassesWhenKeyAbsent(CapturedLogs logs) {
+        MDC.put("user", "sbar");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .doesNotHaveMdc("requestId");
+    }
+
+    @Test
+    void doesNotHaveMdcFailsWhenKeyPresent(CapturedLogs logs) {
+        MDC.put("requestId", "abc-123");
+        try {
+            LOG.warn("with mdc");
+        } finally {
+            MDC.clear();
+        }
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .doesNotHaveMdc("requestId"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasMdcWithNullExpectedValueMatchesOnlyANullEntry() {
+        Map<String, String> mdc = new java.util.HashMap<>();
+        mdc.put("k", null);
+        mdc.put("s", "null");
+        var event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "msg",
+                null, null, 1L, new ThreadIdentity("capture-thread", 1L), null, null,
+                java.util.Collections.unmodifiableMap(mdc));
+
+        assertThat(event).hasMdc("k", null);
+        assertThatThrownBy(() -> assertThat(event).hasMdc("s", null))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasThreadNamePassesWhenNameMatches(CapturedLogs logs) {
+        LOG.warn("same thread");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasThreadName(Thread.currentThread().getName());
+    }
+
+    @Test
+    void hasThreadNameFailsWhenNameDiffers(CapturedLogs logs) {
+        LOG.warn("same thread");
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasThreadName("some-other-thread"))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void hasThreadIdPassesWhenIdMatches(CapturedLogs logs) {
+        LOG.warn("same thread");
+
+        assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                .singleElement()
+                .hasThreadId(Thread.currentThread().getId());
+    }
+
+    @Test
+    void hasThreadIdFailsWhenIdDiffers(CapturedLogs logs) {
+        LOG.warn("same thread");
+
+        assertThatThrownBy(() ->
+                assertThat(logs.logged(LoggingEventAssertTest.class, Level.WARN))
+                        .singleElement()
+                        .hasThreadId(Thread.currentThread().getId() + 1))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void doesNotHaveMdcPassesForForeignEvents() {
+        assertThat(new ForeignLoggingEvent()).doesNotHaveMdc("requestId");
+    }
+
+    @Test
+    void hasThreadIdFailsForForeignEvents() {
+        assertThatThrownBy(() -> assertThat(new ForeignLoggingEvent())
+                        .hasThreadId(Thread.currentThread().getId()))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("no thread identity");
+    }
+
+    private static final class ForeignLoggingEvent implements LoggingEvent {
+        @Override public Level getLevel() { return Level.WARN; }
+        @Override public String getLoggerName() { return "foreign"; }
+        @Override public String getMessage() { return "foreign event"; }
+        @Override public Object[] getArgumentArray() { return null; }
+        @Override public List<Object> getArguments() { return null; }
+        @Override public Throwable getThrowable() { return null; }
+        @Override public long getTimeStamp() { return 0L; }
+        @Override public String getThreadName() { return "foreign-thread"; }
+        @Override public List<org.slf4j.Marker> getMarkers() { return null; }
+        @Override public List<org.slf4j.event.KeyValuePair> getKeyValuePairs() { return null; }
     }
 
     @Test

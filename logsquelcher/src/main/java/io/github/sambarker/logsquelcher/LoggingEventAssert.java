@@ -100,6 +100,90 @@ public class LoggingEventAssert extends AbstractAssert<LoggingEventAssert, Loggi
     }
 
     /**
+     * Verifies that the event's captured MDC contains an entry with the given key and value.
+     *
+     * <p>MDC values are compared as strings, the same way they are stored; a {@code null}
+     * expected value matches only a stored {@code null} entry, never the string
+     * {@code "null"}.
+     */
+    public LoggingEventAssert hasMdc(String key, Object value) {
+        isNotNull();
+        Map<String, String> mdc = capturedMdc();
+        if (mdc == null) {
+            failWithMessage("Expected MDC to contain <%s=%s> but the event captured no MDC", key, value);
+            return this;
+        }
+        boolean found = mdc.entrySet().stream()
+                .anyMatch(kv -> key.equals(kv.getKey()) && mdcValueEquals(value, kv.getValue()));
+        if (!found) {
+            failWithMessage("Expected MDC to contain <%s=%s> but was <%s>", key, value, mdc);
+        }
+        return this;
+    }
+
+    /**
+     * Verifies that the event's captured MDC does not contain the given key — either the key is
+     * absent, or the event captured no MDC at all.
+     */
+    public LoggingEventAssert doesNotHaveMdc(String key) {
+        isNotNull();
+        Map<String, String> mdc = capturedMdc();
+        if (mdc != null && mdc.containsKey(key)) {
+            failWithMessage("Expected MDC to not contain key <%s> but was <%s>", key, mdc);
+        }
+        return this;
+    }
+
+    private static boolean mdcValueEquals(Object expected, String actual) {
+        return expected == null ? actual == null : String.valueOf(expected).equals(actual);
+    }
+
+    /**
+     * Verifies that the event's captured MDC contains all entries in {@code expected}.
+     */
+    public LoggingEventAssert hasMdcs(Map<String, ?> expected) {
+        isNotNull();
+        expected.forEach(this::hasMdc);
+        return this;
+    }
+
+    /**
+     * Verifies that the event was captured on the thread with the given name.
+     *
+     * <p>Name and id come from a single capture-time snapshot, so this assertion and
+     * {@link #hasThreadId(long)} always describe the same thread for events captured by
+     * logsquelcher.
+     */
+    public LoggingEventAssert hasThreadName(String expected) {
+        isNotNull();
+        Assertions.assertThat(actual.getThreadName()).as("thread name").isEqualTo(expected);
+        return this;
+    }
+
+    /**
+     * Verifies that the event was captured on the thread with the given id.
+     *
+     * <p>Name and id come from a single capture-time snapshot, so this assertion and
+     * {@link #hasThreadName(String)} always describe the same thread for events captured by
+     * logsquelcher. A non-logsquelcher event captured nothing, so this fails.
+     */
+    public LoggingEventAssert hasThreadId(long expected) {
+        isNotNull();
+        if (!(actual instanceof LogSquelcherLoggingEvent own)) {
+            failWithMessage("Expected thread id <%s> but the event captured no thread identity (only events captured by logsquelcher carry one)",
+                    expected);
+            return this;
+        }
+        Assertions.assertThat(own.thread().id()).as("thread id").isEqualTo(expected);
+        return this;
+    }
+
+    private Map<String, String> capturedMdc() {
+        // A foreign event captured nothing; assertions on it behave as if no MDC was captured
+        return actual instanceof LogSquelcherLoggingEvent own ? own.mdc() : null;
+    }
+
+    /**
      * Verifies that the event's key-value pairs contain an entry with the given key and value.
      */
     public LoggingEventAssert containsKeyValue(String key, Object value) {

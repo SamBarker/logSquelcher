@@ -1,6 +1,7 @@
 package io.github.sambarker.logsquelcher;
 
 import org.slf4j.ILoggerFactory;
+import org.slf4j.MDC;
 import org.slf4j.Logger;
 import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
@@ -14,10 +15,13 @@ import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.slf4j.spi.MDCAdapter;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Supplier;
 
 class CapturingLoggerFactory implements ILoggerFactory {
 
@@ -32,16 +36,21 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     private final ILoggerFactory delegate;
-    private final MDCAdapter delegateMdcAdapter;
+    private final MDCAdapter mdcAdapter;
     private final ConcurrentMap<String, CapturingLogger> loggers = new ConcurrentHashMap<>();
 
+    /**
+     * Default MDC wiring: the globally bound SLF4J adapter. Production always passes the
+     * provider's delegating adapter explicitly; this convenience form exists so simple setups
+     * need no wiring.
+     */
     CapturingLoggerFactory(ILoggerFactory delegate) {
-        this(delegate, null);
+        this(delegate, MDC.getMDCAdapter());
     }
 
-    CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter delegateMdcAdapter) {
+    CapturingLoggerFactory(ILoggerFactory delegate, MDCAdapter mdcAdapter) {
         this.delegate = delegate;
-        this.delegateMdcAdapter = delegateMdcAdapter;
+        this.mdcAdapter = Objects.requireNonNull(mdcAdapter, "mdcAdapter");
     }
 
     ILoggerFactory getDelegate() {
@@ -52,7 +61,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
     public Logger getLogger(String name) {
         return loggers.computeIfAbsent(name, n -> {
             Logger real = delegate != null ? delegate.getLogger(n) : null;
-            return new CapturingLogger(n, real, delegateMdcAdapter);
+            return new CapturingLogger(n, real, mdcAdapter);
         });
     }
 
@@ -60,11 +69,12 @@ class CapturingLoggerFactory implements ILoggerFactory {
         if (delegate == null) {
             return;
         }
-        forward(delegate.getLogger(event.getLoggerName()), event, delegateMdcAdapter);
+        forward(delegate.getLogger(event.getLoggerName()), event, mdcAdapter);
     }
 
     boolean wouldDrop(LoggingEvent event) {
-        return delegate != null && wouldDrop(delegate.getLogger(event.getLoggerName()), event);
+        return delegate != null && withMdc(mdcAdapter, capturedMdc(event),
+                () -> wouldDrop(delegate.getLogger(event.getLoggerName()), event));
     }
 
     static boolean wouldDrop(Logger real, LoggingEvent event) {
@@ -72,11 +82,51 @@ class CapturingLoggerFactory implements ILoggerFactory {
                 && !isEnabledWithMarker(real, event.getLevel(), EffectiveLogLevelMarker.INSTANCE);
     }
 
-    static ForwardResult forward(Logger real, LoggingEvent event) {
-        return forward(real, event, null);
+    /**
+     * Delivers the event to the delegate. Backends resolve MDC from the thread, never from the
+     * event, so around the forward call the captured snapshot is installed on the delegate's MDC
+     * adapter and the previous context restored afterwards — a replayed event must render the
+     * MDC that was on the capturing thread, not whatever the replay thread happens to carry.
+     */
+    static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter mdcAdapter) {
+        return withMdc(mdcAdapter, capturedMdc(event),
+                () -> doForward(real, event, mdcAdapter));
     }
 
-    static ForwardResult forward(Logger real, LoggingEvent event, MDCAdapter delegateMdcAdapter) {
+    private static Map<String, String> capturedMdc(LoggingEvent event) {
+        return event instanceof LogSquelcherLoggingEvent own ? own.mdc() : null;
+    }
+
+    /**
+     * Runs {@code body} with {@code mdc} installed on {@code adapter}, restoring the previous
+     * context afterwards. A {@code null} map means "no MDC" and is installed as
+     * {@code adapter.clear()} — log4j2's adapter rejects {@code setContextMap(null)} — which
+     * also masks whatever context the calling thread carries. If the current context already
+     * equals {@code mdc} (the realtime case, where capture and forward happen on the same
+     * thread back to back) nothing is installed at all.
+     */
+    private static <T> T withMdc(MDCAdapter adapter, Map<String, String> mdc, Supplier<T> body) {
+        Map<String, String> previous = adapter.getCopyOfContextMap();
+        if (mdc == null ? previous == null : mdc.equals(previous)) {
+            return body.get();
+        }
+        if (mdc != null) {
+            adapter.setContextMap(mdc);
+        } else {
+            adapter.clear();
+        }
+        try {
+            return body.get();
+        } finally {
+            if (previous != null) {
+                adapter.setContextMap(previous);
+            } else {
+                adapter.clear();
+            }
+        }
+    }
+
+    private static ForwardResult doForward(Logger real, LoggingEvent event, MDCAdapter mdcAdapter) {
         if (real.isEnabledForLevel(event.getLevel())) {
             if (real instanceof LoggingEventAware lea) {
                 lea.log(event);
@@ -113,7 +163,7 @@ class CapturingLoggerFactory implements ILoggerFactory {
         if (real instanceof LoggingEventAware lea) {
             lea.log(forcedWithMarker(event));
         } else {
-            emitForcedViaLevelCall(real, event, delegateMdcAdapter);
+            emitForcedViaLevelCall(real, event, mdcAdapter);
         }
         return ForwardResult.FORCED;
     }
@@ -129,12 +179,14 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     private static LoggingEvent forcedWithMarker(LoggingEvent event) {
+        // The event was not captured by logsquelcher, so no thread snapshot exists for it;
+        // attribute the forced replay to the emitting thread.
         return event instanceof LogSquelcherLoggingEvent own
                 ? own.withMarker(EffectiveLogLevelMarker.INSTANCE)
                 : new LogSquelcherLoggingEvent(event.getLevel(), event.getLoggerName(),
                         event.getMessage(), event.getArgumentArray(), event.getThrowable(),
-                        event.getTimeStamp(), event.getThreadName(), event.getKeyValuePairs(),
-                        List.of(EffectiveLogLevelMarker.INSTANCE));
+                        event.getTimeStamp(), ThreadIdentity.current(), event.getKeyValuePairs(),
+                        List.of(EffectiveLogLevelMarker.INSTANCE), null);
     }
 
     /**
@@ -142,25 +194,29 @@ class CapturingLoggerFactory implements ILoggerFactory {
      * backend's own fluent builder would: through the delegate's MDC, restored around the call.
      */
     private static void emitForcedViaLevelCall(Logger real, LoggingEvent event,
-            MDCAdapter delegateMdcAdapter) {
+            MDCAdapter mdcAdapter) {
         List<KeyValuePair> keyValuePairs = event.getKeyValuePairs();
-        if (keyValuePairs == null || keyValuePairs.isEmpty() || delegateMdcAdapter == null) {
+        if (keyValuePairs == null || keyValuePairs.isEmpty()) {
             emitForcedViaLevelCall(real, event);
             return;
         }
-        Map<String, String> snapshot = delegateMdcAdapter.getCopyOfContextMap();
-        try {
-            for (KeyValuePair kvp : keyValuePairs) {
-                delegateMdcAdapter.put(kvp.key, String.valueOf(kvp.value));
-            }
+        // Layer the key-value pairs on top of the context the outer scope installed
+        withMdc(mdcAdapter, layeredContext(mdcAdapter, keyValuePairs), () -> {
             emitForcedViaLevelCall(real, event);
-        } finally {
-            if (snapshot != null) {
-                delegateMdcAdapter.setContextMap(snapshot);
-            } else {
-                delegateMdcAdapter.clear();
-            }
+            return null;
+        });
+    }
+
+    private static Map<String, String> layeredContext(MDCAdapter mdcAdapter, List<KeyValuePair> keyValuePairs) {
+        Map<String, String> merged = new LinkedHashMap<>();
+        Map<String, String> current = mdcAdapter.getCopyOfContextMap();
+        if (current != null) {
+            merged.putAll(current);
         }
+        for (KeyValuePair kvp : keyValuePairs) {
+            merged.put(kvp.key, String.valueOf(kvp.value));
+        }
+        return merged;
     }
 
     /**

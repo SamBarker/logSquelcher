@@ -100,6 +100,44 @@ assertThat(logs.logged(MyService.class, Level.WARN))
 | `containsKeyValue(String key, Object value)` | Event key-value pairs contain the entry |
 | `hasKeyValues(Map<String, ?>)` | Event key-value pairs contain all entries |
 
+### MDC
+
+MDC values are snapshotted when the event is captured, so these assertions see exactly what
+the logging thread had — even if the test later clears or mutates the MDC. MDC entries are
+compared as strings.
+
+| Method | What it checks |
+|---|---|
+| `hasMdc(String key, Object value)` | Event's captured MDC contains the entry |
+| `doesNotHaveMdc(String key)` | Event's captured MDC does not contain the key (or the event captured no MDC) |
+| `hasMdcs(Map<String, ?>)` | Event's captured MDC contains all entries |
+
+```java
+MDC.put("requestId", "abc-123");
+try {
+    subject.doSomething(); // logs warn
+} finally {
+    MDC.clear();
+}
+
+assertThat(logs.logged(MyService.class, Level.WARN))
+    .singleElement()
+    .hasMdc("requestId", "abc-123");
+```
+
+### Thread
+
+| Method | What it checks |
+|---|---|
+| `hasThreadName(String expected)` | Event was captured on the thread with the given name |
+| `hasThreadId(long expected)` | Event was captured on the thread with the given id |
+
+`hasThreadName` checks the name recorded on the event; `hasThreadId` checks the id of the thread
+whose MDC was snapshotted at capture time. For events captured by logsquelcher on the logging
+thread both describe the logging thread.
+
+`hasMdc`, `hasMdcs` and `hasThreadId` are only available for events captured by logsquelcher.
+
 ### Asserting "nothing was logged"
 
 ```java

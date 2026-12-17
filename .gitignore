@@ -6,3 +6,6 @@ target/
 *.iml
 .idea/
 .DS_Store
+
+# Local review/scratch state
+.scratch/

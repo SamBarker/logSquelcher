@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.entry;
 
 class CapturingLoggerFactoryTest {
 
@@ -33,7 +34,7 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new StubBackendLogger(name, received);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         factory.replay(event);
@@ -51,7 +52,7 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new WarnOnlyStubLogger(name, received);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent infoEvent = new LogSquelcherLoggingEvent(Level.INFO, "com.example.Foo", "filtered", null, null,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         factory.replay(infoEvent);
@@ -67,7 +68,7 @@ class CapturingLoggerFactoryTest {
         // Given
         CapturingLoggerFactory factory = new CapturingLoggerFactory(null);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When / Then
         assertThatCode(() -> factory.replay(event)).doesNotThrowAnyException();
@@ -79,7 +80,7 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new NonLoggingEventAwareLogger(name);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello", null, null,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When / Then
         assertThatCode(() -> factory.replay(event)).doesNotThrowAnyException();
@@ -133,8 +134,8 @@ class CapturingLoggerFactoryTest {
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         RuntimeException boom = new RuntimeException("boom");
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.WARN, "com.example.Foo", "hello {}",
-                new Object[]{"world"}, boom, System.currentTimeMillis(), "main",
-                List.of(new KeyValuePair("requestId", "abc-123")), null);
+                new Object[]{"world"}, boom, System.currentTimeMillis(), new ThreadIdentity("main", 1L),
+                List.of(new KeyValuePair("requestId", "abc-123")), null, null);
 
         // When
         factory.replay(event);
@@ -159,11 +160,11 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new MarkerAwareEventAwareBackend(name, received);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "forced debug", null, null, System.currentTimeMillis(), "main", null, null);
+                "forced debug", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         CapturingLoggerFactory.ForwardResult result = CapturingLoggerFactory.forward(
-                delegate.getLogger("com.example.Foo"), event);
+                delegate.getLogger("com.example.Foo"), event, new LocalMDCAdapter());
 
         // Then
         assertThat(result).isEqualTo(CapturingLoggerFactory.ForwardResult.FORCED);
@@ -182,11 +183,11 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new StubBackendLogger(name, received);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.INFO, "com.example.Foo",
-                "plain info", null, null, System.currentTimeMillis(), "main", null, null);
+                "plain info", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         CapturingLoggerFactory.ForwardResult result = CapturingLoggerFactory.forward(
-                delegate.getLogger("com.example.Foo"), event);
+                delegate.getLogger("com.example.Foo"), event, new LocalMDCAdapter());
 
         // Then
         assertThat(result).isEqualTo(CapturingLoggerFactory.ForwardResult.PASSTHROUGH);
@@ -205,11 +206,11 @@ class CapturingLoggerFactoryTest {
         ILoggerFactory delegate = name -> new WarnOnlyStubLogger(name, received);
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "unwelcome debug", null, null, System.currentTimeMillis(), "main", null, null);
+                "unwelcome debug", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         CapturingLoggerFactory.ForwardResult result = CapturingLoggerFactory.forward(
-                delegate.getLogger("com.example.Foo"), event);
+                delegate.getLogger("com.example.Foo"), event, new LocalMDCAdapter());
 
         // Then
         assertThat(result).isEqualTo(CapturingLoggerFactory.ForwardResult.DROPPED);
@@ -226,11 +227,11 @@ class CapturingLoggerFactoryTest {
         RuntimeException boom = new RuntimeException("boom");
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
                 "forced {} {}", new Object[]{"big", "world"}, boom,
-                System.currentTimeMillis(), "main", null, null);
+                System.currentTimeMillis(), new ThreadIdentity("main", 1L), null, null, null);
 
         // When
         CapturingLoggerFactory.ForwardResult result = CapturingLoggerFactory.forward(
-                delegate.getLogger("com.example.Foo"), event);
+                delegate.getLogger("com.example.Foo"), event, new LocalMDCAdapter());
 
         // Then
         assertThat(result).isEqualTo(CapturingLoggerFactory.ForwardResult.FORCED);
@@ -245,7 +246,9 @@ class CapturingLoggerFactoryTest {
     @Test
     void shouldRestoreDelegateMdcAfterForcedReplayWithKeyValuePairs() {
         // Given — a marker-aware non-LocationAware backend fed by the delegate's MDC adapter,
-        // carrying some context of its own
+        // carrying some context of its own. The event was captured with no MDC, so during the
+        // forward the delegate's own context is masked; the forced call sees exactly the
+        // key-value pairs layered onto the captured (empty) snapshot.
         RecordingMdcAdapter delegateMdc = new RecordingMdcAdapter();
         delegateMdc.put("runtime", "kept-by-restore");
         List<NormalizedCall> calls = new ArrayList<>();
@@ -260,8 +263,8 @@ class CapturingLoggerFactoryTest {
         };
         CapturingLoggerFactory factory = new CapturingLoggerFactory(delegate, delegateMdc);
         LoggingEvent event = new LogSquelcherLoggingEvent(Level.DEBUG, "com.example.Foo",
-                "forced with kv", null, null, System.currentTimeMillis(), "main",
-                List.of(new KeyValuePair("requestId", "abc-123")), null);
+                "forced with kv", null, null, System.currentTimeMillis(), new ThreadIdentity("main", 1L),
+                List.of(new KeyValuePair("requestId", "abc-123")), null, null);
 
         // When
         factory.replay(event);
@@ -271,8 +274,7 @@ class CapturingLoggerFactoryTest {
                 .satisfies(call -> assertThat(call.marker.getName()).isEqualTo(EffectiveLogLevel.MARKER_NAME));
         assertThat(contextAtCall).singleElement()
                 .satisfies(context -> assertThat(context)
-                        .containsEntry("requestId", "abc-123")
-                        .containsEntry("runtime", "kept-by-restore"));
+                        .containsExactly(entry("requestId", "abc-123")));
         assertThat(delegateMdc.getCopyOfContextMap())
                 .doesNotContainKey("requestId")
                 .containsEntry("runtime", "kept-by-restore");

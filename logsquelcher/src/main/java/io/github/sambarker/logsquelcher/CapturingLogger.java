@@ -5,25 +5,35 @@ import org.slf4j.Marker;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
 import org.slf4j.helpers.AbstractLogger;
+import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventAware;
 import org.slf4j.spi.MDCAdapter;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
 class CapturingLogger extends AbstractLogger implements LoggingEventAware {
 
     private final Optional<Logger> delegate;
-    private final MDCAdapter delegateMdcAdapter;
+    private final MDCAdapter mdcAdapter;
 
+    /**
+     * Default MDC wiring for callers that don't care about MDC: the globally bound SLF4J
+     * adapter — the one {@code MDC.put} writes to — so a standalone logger sees MDC with zero
+     * wiring. Pass your own adapter explicitly to uncouple from the global one.
+     */
     CapturingLogger(String name, Logger realLogger) {
-        this(name, realLogger, null);
+        this(name, realLogger, MDC.getMDCAdapter());
     }
 
-    CapturingLogger(String name, Logger realLogger, MDCAdapter delegateMdcAdapter) {
+    CapturingLogger(String name, Logger realLogger, MDCAdapter mdcAdapter) {
         this.name = name;
         this.delegate = Optional.ofNullable(realLogger);
-        this.delegateMdcAdapter = delegateMdcAdapter;
+        this.mdcAdapter = Objects.requireNonNull(mdcAdapter, "mdcAdapter");
     }
 
     @Override
@@ -33,11 +43,11 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (!isEnabledForLevel(event.getLevel())) {
             return;
         }
+        ThreadIdentity thread = ThreadIdentity.current();
         var captured = new LogSquelcherLoggingEvent(
                 event.getLevel(), name, event.getMessage(), event.getArgumentArray(),
                 event.getThrowable(), event.getTimeStamp() > 0 ? event.getTimeStamp() : System.currentTimeMillis(),
-                event.getThreadName() != null ? event.getThreadName() : Thread.currentThread().getName(),
-                event.getKeyValuePairs(), null);
+                thread, event.getKeyValuePairs(), null, mdcSnapshot());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);
@@ -47,9 +57,11 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     @Override
     protected void handleNormalizedLoggingCall(Level level, Marker marker,
             String messagePattern, Object[] arguments, Throwable throwable) {
+        ThreadIdentity thread = ThreadIdentity.current();
         var captured = new LogSquelcherLoggingEvent(
                 level, name, messagePattern, arguments, throwable,
-                System.currentTimeMillis(), Thread.currentThread().getName(), null, null);
+                System.currentTimeMillis(), thread, null, null,
+                mdcSnapshot());
         EventBuffer.capture(System.nanoTime(), captured);
         if (LogSquelcherConfig.REALTIME_LOGGING) {
             forwardRealtime(captured);
@@ -60,7 +72,7 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
         if (delegate.isEmpty()) {
             return;
         }
-        if (CapturingLoggerFactory.forward(delegate.get(), captured, delegateMdcAdapter)
+        if (CapturingLoggerFactory.forward(delegate.get(), captured, mdcAdapter)
                 == CapturingLoggerFactory.ForwardResult.DROPPED) {
             LogSquelcherExtension.reportForcedDropOnce();
         }
@@ -69,6 +81,15 @@ class CapturingLogger extends AbstractLogger implements LoggingEventAware {
     @Override
     public String getFullyQualifiedCallerName() {
         return CapturingLogger.class.getName();
+    }
+
+    /**
+     * Snapshot of the MDC as seen by the logging thread. Reads from the adapter this logger was
+     * constructed with (the provider's delegating adapter in production).
+     */
+    private Map<String, String> mdcSnapshot() {
+        Map<String, String> copy = mdcAdapter.getCopyOfContextMap();
+        return copy != null ? Collections.unmodifiableMap(new LinkedHashMap<>(copy)) : null;
     }
 
     @Override
