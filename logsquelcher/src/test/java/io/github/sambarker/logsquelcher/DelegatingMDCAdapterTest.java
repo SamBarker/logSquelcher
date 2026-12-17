@@ -74,9 +74,21 @@ class DelegatingMDCAdapterTest {
     }
 
     @Test
+    void shouldForwardInitializationEntriesWithoutDiscardingBackendContext() {
+        var delegate = new RecordingMDCAdapter();
+        delegate.put("backend", "existing");
+        adapter.put("startup", "configured");
+
+        adapter.bind(delegate);
+
+        assertThat(delegate.getCopyOfContextMap())
+                .isEqualTo(Map.of("backend", "existing", "startup", "configured"));
+        assertThat(adapter.get("startup")).isEqualTo("configured");
+    }
+
+    @Test
     void shouldDelegateEverythingToBackendAdapterOnceBound() {
         var delegate = new RecordingMDCAdapter();
-        adapter.put("before", "kept-local");
 
         adapter.bind(delegate);
         delegate.calls.clear();
