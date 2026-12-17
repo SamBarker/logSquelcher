@@ -13,7 +13,7 @@ public class FailingTest {
     void logsWithMdcAndFails() {
         try {
             MDC.put("requestId", "abc-123");
-            LOG.warn(REPLAYED_MESSAGE);
+            LOG.debug(REPLAYED_MESSAGE);
         } finally {
             // Deliberately cleared before the failure: the replay must render the captured
             // snapshot, not whatever the replay thread happens to carry.

@@ -73,7 +73,8 @@ class CapturingLoggerFactory implements ILoggerFactory {
     }
 
     boolean wouldDrop(LoggingEvent event) {
-        return delegate != null && wouldDrop(delegate.getLogger(event.getLoggerName()), event);
+        return delegate != null && withMdc(mdcAdapter, capturedMdc(event),
+                () -> wouldDrop(delegate.getLogger(event.getLoggerName()), event));
     }
 
     static boolean wouldDrop(Logger real, LoggingEvent event) {
